@@ -15,7 +15,12 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import sqlite3
+import struct
+import subprocess
+import tempfile
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from http import cookies
@@ -29,7 +34,7 @@ UPLOAD_DIR = Path(os.environ.get("CLASSROOM_UPLOADS", BASE_DIR / "data" / "uploa
 HOST = os.environ.get("COURSE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("COURSE_PORT", "18080"))
 SITE_NAME = os.environ.get("CLASSROOM_SITE_NAME", "互动教室")
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 COOKIE_SECURE = os.environ.get("COURSE_COOKIE_SECURE", "0") == "1"
 SESSION_DAYS = 30
 MAX_REQUEST = 62 * 1024 * 1024
@@ -174,6 +179,11 @@ th{color:var(--muted);font-size:13px;letter-spacing:.04em}tr:last-child td{borde
 footer{padding:36px 0;color:var(--muted);border-top:1px solid var(--line);margin-top:20px;background:#fff;font-size:14px}
 .footer-in{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .sticky-submit{position:sticky;bottom:14px;z-index:20;box-shadow:0 14px 34px rgba(14,124,107,.35)}
+
+.play-shell{max-width:1240px;margin:0 auto;padding:18px 18px 34px}.play-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.play-top h1{font-size:25px;color:var(--navy);margin:0}.live-dot{display:inline-flex;align-items:center;gap:7px;background:#fef1f0;color:#b42318;border:1px solid #f5c6c1;padding:6px 12px;border-radius:999px;font-weight:850}.live-dot i{width:9px;height:9px;border-radius:50%;background:#d92d20;box-shadow:0 0 0 5px rgba(217,45,32,.14)}
+.stage-wrap{background:#071426;border-radius:22px;overflow:hidden;box-shadow:var(--shadow-lg);border:1px solid #1d3a5f}.stage{position:relative;min-height:min(68vh,720px);display:grid;place-items:center;background:radial-gradient(circle at 50% 0,#173d6b,#071426 68%);overflow:auto;padding:18px}.stage:fullscreen{min-height:100vh;border-radius:0}.stage-media{max-width:100%;max-height:calc(68vh - 36px);object-fit:contain;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.38);transform-origin:center}.stage video{width:100%;height:min(64vh,680px);background:#000;border-radius:12px}.stage iframe{width:100%;height:min(64vh,680px);border:0;background:#fff;border-radius:12px}.stage-empty{color:#d7e5f4;text-align:center;max-width:560px;line-height:1.7}.stage-empty b{display:block;color:#fff;font-size:24px;margin-bottom:8px}.stage-caption{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#0d2445;color:#d7e5f4;padding:12px 16px}.stage-caption b{color:#fff}.stage-caption .spacer{flex:1}.page-controls{display:flex;gap:8px;align-items:center}.page-controls button,.tool-btn{border:1px solid var(--line);background:#fff;color:var(--ink2);border-radius:11px;padding:9px 13px;font:inherit;font-weight:750;cursor:pointer}.page-controls button:hover,.tool-btn:hover{border-color:#8fd3c2;color:var(--brand-dark)}.tool-btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}.tool-btn.warn{background:var(--amber-soft);border-color:#f5d48a;color:#92400e}.tool-btn.danger{background:#fff;border-color:#f2c4bf;color:var(--danger)}.tool-btn[disabled]{opacity:.5;cursor:not-allowed}
+.function-box{margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);padding:16px}.function-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}.function-title h2{font-size:20px;color:var(--navy);margin:0}.tool-row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.tool-panel{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}.material-chips{display:flex;gap:9px;flex-wrap:wrap}.material-chip{border:2px solid var(--line);background:#fff;border-radius:13px;padding:10px 13px;font:inherit;font-weight:750;cursor:pointer;color:var(--ink2)}.material-chip.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-dark)}.material-chip small{display:block;color:var(--muted);font-weight:650;margin-top:2px}.student-list{display:flex;gap:8px;flex-wrap:wrap}.student-pill{background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:7px 11px;font-weight:700}.student-pill.done{background:var(--ok-soft);border-color:#a9e8c5;color:var(--ok)}.sound-overlay{position:absolute;inset:auto 18px 18px auto;z-index:5}.results-stage{width:100%;max-height:calc(68vh - 36px);overflow:auto;background:#fff;border-radius:14px;padding:22px}.results-stage h2{color:var(--navy)}.prep-material{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.conversion{font-size:13px;font-weight:750}.conversion.ready{color:var(--ok)}.conversion.failed{color:var(--danger)}.conversion.pending{color:var(--amber)}
+@media(max-width:640px){.play-shell{padding:12px 10px 28px}.stage{min-height:46vh;padding:10px}.stage-media{max-height:52vh}.stage video,.stage iframe{height:46vh}.function-box{padding:13px}.tool-row .tool-btn{flex:1 1 auto}.play-top h1{font-size:21px}}
 @media(max-width:960px){.grid{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr 1fr}.hero-grid{grid-template-columns:1fr}.mock{transform:none;max-width:520px}
 .auth-wrap{grid-template-columns:1fr}.auth-side{padding:32px}.answers-grid{grid-template-columns:1fr}}
 @media(max-width:640px){.wrap{padding:0 15px}.grid,.grid2,.formgrid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr}
@@ -275,7 +285,34 @@ def init_db():
         CREATE INDEX IF NOT EXISTS idx_lessons_classroom ON lessons(classroom_id,sort_order,id);
         CREATE INDEX IF NOT EXISTS idx_assignments_lesson ON card_assignments(lesson_id,id DESC);
         CREATE INDEX IF NOT EXISTS idx_responses_assignment ON card_responses(assignment_id);
+        CREATE TABLE IF NOT EXISTS material_pages(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            material_id INTEGER NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+            page_number INTEGER NOT NULL, file_id INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+            width INTEGER NOT NULL DEFAULT 0, height INTEGER NOT NULL DEFAULT 0,
+            UNIQUE(material_id,page_number));
+        CREATE TABLE IF NOT EXISTS lesson_playback(
+            lesson_id INTEGER PRIMARY KEY REFERENCES lessons(id) ON DELETE CASCADE,
+            is_live INTEGER NOT NULL DEFAULT 0,
+            current_material_id INTEGER REFERENCES materials(id) ON DELETE SET NULL,
+            current_page INTEGER NOT NULL DEFAULT 1,
+            view_mode TEXT NOT NULL DEFAULT 'material' CHECK(view_mode IN ('material','results')),
+            current_assignment_id INTEGER REFERENCES card_assignments(id) ON DELETE SET NULL,
+            video_state TEXT NOT NULL DEFAULT 'paused' CHECK(video_state IN ('playing','paused')),
+            video_position REAL NOT NULL DEFAULT 0, video_updated_at TEXT,
+            zoom REAL NOT NULL DEFAULT 1, started_at TEXT, ended_at TEXT, updated_at TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS idx_material_pages ON material_pages(material_id,page_number);
     """)
+    material_columns = {row[1] for row in conn.execute("PRAGMA table_info(materials)")}
+    for column, definition in (
+        ("conversion_status", "TEXT NOT NULL DEFAULT 'pending'"),
+        ("conversion_error", "TEXT NOT NULL DEFAULT ''"),
+        ("page_count", "INTEGER NOT NULL DEFAULT 0"),
+        ("converted_at", "TEXT"),
+    ):
+        if column not in material_columns:
+            conn.execute(f"ALTER TABLE materials ADD COLUMN {column} {definition}")
+    conn.execute("UPDATE materials SET conversion_status='ready',page_count=1 WHERE kind IN ('image','video') AND page_count=0")
     admin_email = (os.environ.get("CLASSROOM_ADMIN_EMAIL") or os.environ.get("COURSE_ADMIN_EMAIL", "")).strip().lower()
     admin_password = os.environ.get("CLASSROOM_ADMIN_PASSWORD") or os.environ.get("COURSE_ADMIN_PASSWORD", "")
     admin_name = os.environ.get("CLASSROOM_ADMIN_NAME") or os.environ.get("COURSE_ADMIN_NAME", "管理员")
@@ -392,6 +429,296 @@ def sanitize_components(raw):
     return cleaned
 
 
+CONVERSION_LOCKS = {}
+CONVERSION_LOCKS_GUARD = threading.Lock()
+MAX_CONVERTED_PAGES = 200
+
+
+def _conversion_lock(material_id):
+    with CONVERSION_LOCKS_GUARD:
+        return CONVERSION_LOCKS.setdefault(material_id, threading.Lock())
+
+
+def _png_size(path):
+    try:
+        with path.open("rb") as fh:
+            header = fh.read(24)
+        if header[:8] == b"\x89PNG\r\n\x1a\n" and len(header) >= 24:
+            return struct.unpack(">II", header[16:24])
+    except Exception:
+        pass
+    return 0, 0
+
+
+def _run_conversion(command, timeout, env=None):
+    result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, timeout=timeout, env=env)
+    if result.returncode != 0:
+        tail = (result.stdout or "").strip()[-1200:]
+        raise RuntimeError(tail or f"转换工具退出码 {result.returncode}")
+
+
+def ensure_material_converted(conn, material_id, force=False):
+    """Convert uploaded PPT/PDF materials to page images for in-class playback.
+
+    PPT/PPTX -> LibreOffice PDF -> Poppler PNG pages. PDF -> Poppler PNG pages.
+    The original PPT/PDF is never offered to students as a download.
+    """
+    material = conn.execute(
+        """SELECT m.*,l.classroom_id,c.teacher_id FROM materials m
+           JOIN lessons l ON l.id=m.lesson_id JOIN classrooms c ON c.id=l.classroom_id
+           WHERE m.id=?""", (material_id,)).fetchone()
+    if not material:
+        return None
+    if material["kind"] in ("image", "video"):
+        if material["conversion_status"] != "ready" or material["page_count"] != 1:
+            conn.execute(
+                "UPDATE materials SET conversion_status='ready',conversion_error='',page_count=1,converted_at=? WHERE id=?",
+                (now_iso(), material_id))
+            conn.commit()
+            material = conn.execute("SELECT * FROM materials WHERE id=?", (material_id,)).fetchone()
+        return material
+    if not material["file_id"]:
+        status = "ready" if material["kind"] == "pdf" else "external"
+        if material["conversion_status"] != status:
+            conn.execute(
+                "UPDATE materials SET conversion_status=?,conversion_error='',page_count=1,converted_at=? WHERE id=?",
+                (status, now_iso(), material_id))
+            conn.commit()
+        return conn.execute("SELECT * FROM materials WHERE id=?", (material_id,)).fetchone()
+
+    existing = conn.execute(
+        "SELECT COUNT(*) FROM material_pages WHERE material_id=?", (material_id,)).fetchone()[0]
+    if existing and material["conversion_status"] == "ready" and not force:
+        return material
+
+    with _conversion_lock(material_id):
+        material = conn.execute(
+            """SELECT m.*,l.classroom_id,c.teacher_id FROM materials m
+               JOIN lessons l ON l.id=m.lesson_id JOIN classrooms c ON c.id=l.classroom_id
+               WHERE m.id=?""", (material_id,)).fetchone()
+        existing = conn.execute(
+            "SELECT COUNT(*) FROM material_pages WHERE material_id=?", (material_id,)).fetchone()[0]
+        if existing and material["conversion_status"] == "ready" and not force:
+            return material
+        file_row = conn.execute("SELECT * FROM files WHERE id=?", (material["file_id"],)).fetchone()
+        if not file_row:
+            conn.execute(
+                "UPDATE materials SET conversion_status='failed',conversion_error='原始教材文件不存在' WHERE id=?",
+                (material_id,))
+            conn.commit()
+            return conn.execute("SELECT * FROM materials WHERE id=?", (material_id,)).fetchone()
+        source = UPLOAD_DIR / file_row["stored_name"]
+        conn.execute(
+            "UPDATE materials SET conversion_status='converting',conversion_error='' WHERE id=?",
+            (material_id,))
+        conn.commit()
+        try:
+            if not source.exists():
+                raise RuntimeError("原始教材文件不存在")
+            pdftoppm = shutil.which("pdftoppm")
+            if not pdftoppm:
+                raise RuntimeError("服务器缺少 poppler-utils（pdftoppm），无法把教材转成逐页画面")
+            with tempfile.TemporaryDirectory(prefix="classroom-convert-") as tmp_name:
+                tmp = Path(tmp_name)
+                pdf_path = source
+                if material["kind"] == "ppt":
+                    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+                    if not soffice:
+                        raise RuntimeError("服务器缺少 LibreOffice Impress，无法转换 PPT")
+                    env = os.environ.copy()
+                    env["HOME"] = str(tmp)
+                    env["TMPDIR"] = str(tmp)
+                    profile = tmp / "lo-profile"
+                    _run_conversion([
+                        soffice, "--headless", "--norestore", "--nologo",
+                        f"-env:UserInstallation=file://{profile}",
+                        "--convert-to", "pdf", "--outdir", str(tmp), str(source),
+                    ], timeout=240, env=env)
+                    pdfs = sorted(tmp.glob("*.pdf"))
+                    if not pdfs:
+                        raise RuntimeError("PPT 转换后没有生成 PDF")
+                    pdf_path = pdfs[0]
+                prefix = tmp / "page"
+                _run_conversion([
+                    pdftoppm, "-png", "-r", "130", "-f", "1",
+                    "-l", str(MAX_CONVERTED_PAGES), str(pdf_path), str(prefix),
+                ], timeout=240)
+                page_files = sorted(tmp.glob("page-*.png"))
+                if not page_files:
+                    raise RuntimeError("教材转换后没有生成页面画面")
+                # Replace old page records only after conversion succeeds.
+                old_pages = conn.execute(
+                    "SELECT file_id FROM material_pages WHERE material_id=?", (material_id,)).fetchall()
+                conn.execute("DELETE FROM material_pages WHERE material_id=?", (material_id,))
+                for old in old_pages:
+                    old_file = conn.execute(
+                        "SELECT stored_name FROM files WHERE id=?", (old["file_id"],)).fetchone()
+                    conn.execute("DELETE FROM files WHERE id=?", (old["file_id"],))
+                    if old_file:
+                        try:
+                            (UPLOAD_DIR / old_file["stored_name"]).unlink(missing_ok=True)
+                        except Exception:
+                            pass
+                for index, page_path in enumerate(page_files, 1):
+                    data = page_path.read_bytes()
+                    stored = secrets.token_hex(18) + ".png"
+                    (UPLOAD_DIR / stored).write_bytes(data)
+                    width, height = _png_size(page_path)
+                    cur = conn.execute(
+                        """INSERT INTO files(owner_id,original_name,stored_name,mime_type,size_bytes,purpose,created_at)
+                           VALUES(?,?,?,?,?,?,?)""",
+                        (material["teacher_id"], f"{material['title']}-第{index}页.png", stored,
+                         "image/png", len(data), "material_page", now_iso()))
+                    conn.execute(
+                        """INSERT INTO material_pages(material_id,page_number,file_id,width,height)
+                           VALUES(?,?,?,?,?)""",
+                        (material_id, index, cur.lastrowid, width, height))
+                conn.execute(
+                    """UPDATE materials SET conversion_status='ready',conversion_error='',
+                       page_count=?,converted_at=? WHERE id=?""",
+                    (len(page_files), now_iso(), material_id))
+                conn.commit()
+        except Exception as exc:
+            conn.rollback()
+            message = str(exc).strip() or exc.__class__.__name__
+            conn.execute(
+                "UPDATE materials SET conversion_status='failed',conversion_error=? WHERE id=?",
+                (message[:1200], material_id))
+            conn.commit()
+        return conn.execute("SELECT * FROM materials WHERE id=?", (material_id,)).fetchone()
+
+
+def get_or_create_playback(conn, lesson_id):
+    row = conn.execute("SELECT * FROM lesson_playback WHERE lesson_id=?", (lesson_id,)).fetchone()
+    if row:
+        return row
+    first = conn.execute(
+        "SELECT id FROM materials WHERE lesson_id=? ORDER BY id LIMIT 1", (lesson_id,)).fetchone()
+    latest = conn.execute(
+        "SELECT id,status FROM card_assignments WHERE lesson_id=? ORDER BY id DESC LIMIT 1",
+        (lesson_id,)).fetchone()
+    conn.execute(
+        """INSERT INTO lesson_playback(
+             lesson_id,is_live,current_material_id,current_page,view_mode,
+             current_assignment_id,video_state,video_position,video_updated_at,zoom,updated_at)
+           VALUES(?,0,?,1,'material',?,'paused',0,?,1,?)""",
+        (lesson_id, first["id"] if first else None,
+         latest["id"] if latest else None, now_iso(), now_iso()))
+    conn.commit()
+    return conn.execute("SELECT * FROM lesson_playback WHERE lesson_id=?", (lesson_id,)).fetchone()
+
+
+def external_embed_url(material):
+    url = material["external_url"] or ""
+    if material["kind"] != "video":
+        return url
+    match = re.search(r"(?:youtube\.com/watch\?v=|youtu\.be/)([A-Za-z0-9_-]{6,})", url)
+    if match:
+        return f"https://www.youtube.com/embed/{match.group(1)}?rel=0"
+    match = re.search(r"bilibili\.com/video/(BV[A-Za-z0-9]+)", url)
+    if match:
+        return f"https://player.bilibili.com/player.html?bvid={match.group(1)}&page=1"
+    return url
+
+
+def material_playback_payload(conn, material, page_number):
+    if not material:
+        return None
+    page_count = max(1, int(material["page_count"] or 1))
+    page_number = min(max(1, int(page_number or 1)), page_count)
+    payload = {
+        "id": material["id"], "title": material["title"], "kind": material["kind"],
+        "status": material["conversion_status"], "error": material["conversion_error"] or "",
+        "page_count": page_count, "page": page_number,
+        "page_image_url": "", "media_url": "", "embed_url": "",
+        "is_external": not bool(material["file_id"]), "message": "",
+    }
+    if material["kind"] in ("ppt", "pdf") and material["file_id"]:
+        page = conn.execute(
+            "SELECT file_id FROM material_pages WHERE material_id=? AND page_number=?",
+            (material["id"], page_number)).fetchone()
+        if page:
+            payload["page_image_url"] = f"/files/{page['file_id']}"
+        elif material["conversion_status"] == "failed":
+            payload["message"] = material["conversion_error"] or "教材转换失败，请老师重新上传或重新转换。"
+        else:
+            payload["message"] = "教材正在转换成逐页播放画面，请稍候。"
+    elif material["file_id"]:
+        payload["media_url"] = f"/files/{material['file_id']}"
+    else:
+        payload["embed_url"] = external_embed_url(material)
+        payload["media_url"] = material["external_url"]
+        if material["kind"] == "ppt":
+            payload["message"] = "外链 PPT 无法在课堂内逐页播放，请老师把 PPT 文件上传到本堂课，系统会自动转换。"
+            payload["embed_url"] = ""
+        elif material["kind"] == "video" and not re.search(
+                r"\.(mp4|webm|mov|m4v)(\?|$)", material["external_url"], re.I):
+            payload["message"] = "外链视频在播放区内嵌入；第三方播放器可能不支持老师进度同步。"
+    return payload
+
+
+def playback_payload(conn, lesson_id):
+    playback = get_or_create_playback(conn, lesson_id)
+    material = None
+    if playback["current_material_id"]:
+        material = conn.execute(
+            "SELECT * FROM materials WHERE id=? AND lesson_id=?",
+            (playback["current_material_id"], lesson_id)).fetchone()
+    if not material:
+        material = conn.execute(
+            "SELECT * FROM materials WHERE lesson_id=? ORDER BY id LIMIT 1", (lesson_id,)).fetchone()
+    assignment = None
+    responses = 0
+    if playback["current_assignment_id"]:
+        assignment = conn.execute(
+            "SELECT id,title,status FROM card_assignments WHERE id=? AND lesson_id=?",
+            (playback["current_assignment_id"], lesson_id)).fetchone()
+    if not assignment:
+        assignment = conn.execute(
+            """SELECT id,title,status FROM card_assignments WHERE lesson_id=?
+               ORDER BY id DESC LIMIT 1""", (lesson_id,)).fetchone()
+    if assignment:
+        responses = conn.execute(
+            "SELECT COUNT(*) FROM card_responses WHERE assignment_id=?",
+            (assignment["id"],)).fetchone()[0]
+    updated_epoch = time.time()
+    if playback["video_updated_at"]:
+        try:
+            updated_epoch = datetime.fromisoformat(playback["video_updated_at"]).timestamp()
+        except Exception:
+            pass
+    position = float(playback["video_position"] or 0)
+    if playback["video_state"] == "playing":
+        position += max(0, time.time() - updated_epoch)
+    members = conn.execute(
+        """SELECT u.id,u.name FROM classroom_members m JOIN users u ON u.id=m.student_id
+           JOIN lessons l ON l.classroom_id=m.classroom_id
+           WHERE l.id=? AND m.status='active' ORDER BY u.name""", (lesson_id,)).fetchall()
+    answered = set()
+    if assignment:
+        answered = {row[0] for row in conn.execute(
+            "SELECT student_id FROM card_responses WHERE assignment_id=?", (assignment["id"],))}
+    return {
+        "lesson_id": lesson_id,
+        "members": [{"id": m["id"], "name": m["name"], "answered": m["id"] in answered} for m in members],
+        "is_live": bool(playback["is_live"]),
+        "view_mode": playback["view_mode"],
+        "current_page": int(playback["current_page"] or 1),
+        "zoom": float(playback["zoom"] or 1),
+        "material": material_playback_payload(conn, material, playback["current_page"]),
+        "assignment": ({
+            "id": assignment["id"], "title": assignment["title"],
+            "status": assignment["status"], "responses": responses,
+        } if assignment else None),
+        "video": {
+            "state": playback["video_state"], "position": position,
+            "updated_at": playback["video_updated_at"], "server_time": time.time(),
+        },
+        "updated_at": playback["updated_at"],
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "ClassroomPlatform/1.0"
 
@@ -473,7 +800,7 @@ class Handler(BaseHTTPRequestHandler):
             account = '<div class="spacer"></div><a class="account-link" href="/login">登录</a><a class="btn small" href="/register">学生注册</a>'
         return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>{esc(title)} · {esc(SITE_NAME)}</title><link rel="stylesheet" href="/static/app.css?v=0.2.0">
+        <title>{esc(title)} · {esc(SITE_NAME)}</title><link rel="stylesheet" href="/static/app.css?v=0.3.0">
         <meta name="description" content="老师发卡，学生快速回答，老师公布完整问答的课堂互动平台"></head>
         <body><header><div class="wrap nav"><a class="logo" href="/">
         <span class="logo-mark">{ICONS['logo']}</span><span>{esc(SITE_NAME)}<small>INTERACTIVE CLASSROOM</small></span></a>
@@ -730,10 +1057,15 @@ class Handler(BaseHTTPRequestHandler):
             live = conn.execute(
                 "SELECT COUNT(*) FROM card_assignments WHERE lesson_id=? AND status='collecting'",
                 (lesson["id"],)).fetchone()[0]
+            playback_row = conn.execute(
+                "SELECT is_live FROM lesson_playback WHERE lesson_id=?", (lesson["id"],)).fetchone()
+            is_live = bool(playback_row and playback_row["is_live"])
             lesson_rows += f"""<div class="lessonrow">{icon("book","row-ico")}<div class="grow"><a href="/lesson/{lesson['id']}"><b>{esc(lesson['title'])}</b></a>
               <div class="hint">{esc(lesson['description'])} · {materials} 份教材 · {tasks} 张任务卡</div></div>
               {f'<span class="badge warn">{live} 张进行中</span>' if live else ''}
-              <a class="btn secondary small" href="/lesson/{lesson['id']}">进入课堂</a></div>"""
+              {f'<span class="badge warn">正在上课</span>' if is_live else ''}
+              <a class="btn small" href="/lesson/{lesson['id']}/play">{'进入播放界面' if access!='teacher' else ('继续上课' if is_live else '开始上课')}</a>
+              <a class="btn secondary small" href="/lesson/{lesson['id']}">备课</a></div>"""
         teacher_tools = ""
         if access == "teacher":
             members = conn.execute(
@@ -790,18 +1122,20 @@ class Handler(BaseHTTPRequestHandler):
         return self.layout(room["name"], body, user, query.get("msg", [""])[0])
 
     def material_preview(self, material):
-        kind, url = material["kind"], material["external_url"]
-        if material["file_id"]:
-            url = f"/files/{material['file_id']}"
-        if kind == "image":
-            return f'<div class="material-preview"><img src="{esc(url)}" alt="{esc(material["title"])}"></div>'
-        if kind == "video":
-            if re.search(r"\.(mp4|webm|mov|m4v)(\?|$)", url, re.I) or material["file_id"]:
-                return f'<div class="material-preview"><video controls playsinline preload="metadata" src="{esc(url)}"></video></div>'
-            return f'<div class="material-preview"><iframe src="{esc(url)}" allowfullscreen></iframe></div>'
-        if kind == "pdf":
-            return f'<div class="material-preview"><iframe src="{esc(url)}"></iframe></div>'
-        return f'<a class="btn secondary small" href="{esc(url)}" target="_blank" rel="noopener">打开 / 下载教材</a>'
+        status = material["conversion_status"]
+        if material["kind"] in ("ppt", "pdf") and material["file_id"]:
+            if status == "ready":
+                return f'<p class="conversion ready">已转换成 {material["page_count"]} 页播放画面，上课时在播放区逐页显示。</p>'
+            if status == "failed":
+                return f'<p class="conversion failed">转换失败：{esc(material["conversion_error"] or "请重新转换或重新上传")}</p>'
+            return '<p class="conversion pending">正在转换成逐页播放画面…</p>'
+        if material["kind"] == "ppt" and not material["file_id"]:
+            return '<p class="conversion failed">外链 PPT 无法逐页播放，请上传 PPT 文件，系统会自动转换。</p>'
+        if material["kind"] == "video":
+            return '<p class="conversion ready">上课时在播放区直接播放，老师可同步播放/暂停/进度。</p>'
+        if material["kind"] == "image":
+            return '<p class="conversion ready">上课时在播放区直接显示，可放大查看。</p>'
+        return '<p class="conversion ready">上课时在播放区内打开。</p>'
 
     def lesson_page(self, conn, user, lesson_id, query):
         lesson = conn.execute(
@@ -814,11 +1148,21 @@ class Handler(BaseHTTPRequestHandler):
             return None
         materials = conn.execute(
             "SELECT * FROM materials WHERE lesson_id=? ORDER BY id", (lesson_id,)).fetchall()
+        for material in materials:
+            if material["file_id"] and material["kind"] in ("ppt", "pdf"):
+                ensure_material_converted(conn, material["id"])
+        materials = conn.execute(
+            "SELECT * FROM materials WHERE lesson_id=? ORDER BY id", (lesson_id,)).fetchall()
+        playback = get_or_create_playback(conn, lesson_id)
         material_html = ""
         for material in materials:
             delete = ""
             if access == "teacher":
-                delete = f"""<form method="post" action="/materials/{material['id']}/delete"
+                retry = ""
+                if material["conversion_status"] == "failed":
+                    retry = f"""<form method="post" action="/materials/{material['id']}/reconvert">{self.csrf_field()}
+                      <button class="btn secondary small" type="submit">重新转换</button></form>"""
+                delete = retry + f"""<form method="post" action="/materials/{material['id']}/delete"
                   onsubmit="return confirm('确定删除这份教材吗？')">{self.csrf_field()}
                   <button class="btn danger small" type="submit">删除</button></form>"""
             material_html += f"""<div class="panel" style="margin-bottom:16px">
@@ -850,7 +1194,7 @@ class Handler(BaseHTTPRequestHandler):
               <label>或填写外部链接</label><input name="external_url" placeholder="https://...">
               <label>链接类型</label><select name="kind"><option value="pdf">PDF</option><option value="ppt">PPT</option>
               <option value="image">图片</option><option value="video">视频</option></select>
-              <p class="hint">上传文件和链接二选一；大视频建议填链接。</p>
+              <p class="hint">上传文件和链接二选一。PPT/PDF 上传后自动转成逐页播放画面；大视频建议填链接。外链 PPT 无法逐页播放。</p>
               <button class="btn" style="margin-top:16px" type="submit">加载教材</button></form></div>
               <div class="panel"><h3 style="margin-top:0">发任务卡给全班</h3>
               {f'''<form method="post" action="/lesson/{lesson_id}/assignments">{self.csrf_field()}
@@ -861,9 +1205,14 @@ class Handler(BaseHTTPRequestHandler):
               <a class="btn secondary" href="/teacher/cards">我的任务卡库</a></div></div></div>"""
         body = f"""<section class="section"><div class="wrap">
           <p class="crumb"><a href="/classroom/{lesson['classroom_id']}">← {esc(lesson['classroom_name'])}</a></p>
-          <div class="page-band"><span class="badge">课堂</span><h2>{esc(lesson['title'])}</h2>
-          <p>{esc(lesson['description'] or '先看教材，老师发任务卡后快速回答。')}</p></div>
-          <div class="sectionhead"><div><h2 style="font-size:24px">教材</h2></div></div>
+          <div class="page-band"><span class="badge">{'正在上课' if playback['is_live'] else '备课页'}</span><h2>{esc(lesson['title'])}</h2>
+          <p>{esc(lesson['description'] or '教材准备好后，点击开始上课进入播放界面。')}</p>
+          <div class="actions" style="margin-top:18px">
+            {f"""<form method="post" action="/lesson/{lesson_id}/playback/start">{self.csrf_field()}
+              <button class="btn" type="submit" style="background:#fff;color:var(--navy)">{'继续上课 · 进入播放界面' if playback['is_live'] else '开始上课 · 进入播放界面'}</button></form>"""
+             if access=='teacher' else f'<a class="btn" href="/lesson/{lesson_id}/play" style="background:#fff;color:var(--navy)">进入课堂播放界面</a>'}
+          </div></div>
+          <div class="sectionhead"><div><h2 style="font-size:24px">教材（上课时直接播放，不用下载）</h2></div></div>
           {material_html or f'<div class="panel empty">{icon("book","empty-ico")}<b>本堂课还没有教材</b>{"在下方加载 PDF、PPT、图片或视频。" if access=="teacher" else "老师加载教材后会显示在这里。"}</div>'}
           <div class="sectionhead" style="margin-top:32px"><div><h2 style="font-size:24px">任务卡</h2></div></div>
           <div class="panel">
@@ -1098,18 +1447,355 @@ class Handler(BaseHTTPRequestHandler):
           <h2>{esc(item['title'])}</h2><p>{esc(item['description'] or '老师发出的任务卡，快速回答即可。')}</p></div>{main}</div></section>"""
         return self.layout(item["title"], body, user, query.get("msg", [""])[0])
 
+    def assignment_complete_html(self, conn, item):
+        components = json.loads(item["components_json"])
+        members = conn.execute(
+            """SELECT u.* FROM classroom_members m JOIN users u ON u.id=m.student_id
+               WHERE m.classroom_id=? AND m.status='active' ORDER BY u.name""",
+            (item["classroom_id"],)).fetchall()
+        responses = conn.execute(
+            "SELECT * FROM card_responses WHERE assignment_id=?", (item["id"],)).fetchall()
+        by_student = {r["student_id"]: r for r in responses}
+        question_html = "".join(
+            f'<div class="component">{self.component_question(c, i + 1)}</div>'
+            for i, c in enumerate(components))
+        blocks = ""
+        for member in members:
+            response = by_student.get(member["id"])
+            answers = json.loads(response["answers_json"]) if response else {}
+            rows = ""
+            for component in components:
+                if component["type"].startswith("display_"):
+                    continue
+                rows += f"""<div style="margin:12px 0"><b>{esc(component['label'])}</b>
+                  <div class="answer">{self.answer_display(component, answers.get(component['id']))}</div></div>"""
+            blocks += f"""<div class="answer-card">
+              <div class="actions" style="justify-content:space-between">
+              <span class="user-chip"><span class="avatar">{esc(member['name'][:1])}</span><h3>{esc(member['name'])}</h3></span>
+              <span class="badge{'' if response else ' gray'}">{'已回答' if response else '未回答'}</span></div>{rows}</div>"""
+        return f"""<h2>{esc(item['title'])} · 完整问题和全班回答</h2>
+          <div class="panel" style="box-shadow:none;margin-bottom:16px">{question_html}</div>
+          <div class="answers-grid">{blocks}</div>"""
+
+    def playback_answers_fragment(self, conn, user, lesson_id):
+        lesson = conn.execute("SELECT * FROM lessons WHERE id=?", (lesson_id,)).fetchone()
+        if not lesson:
+            return None
+        _, access = self.classroom_access(conn, user, lesson["classroom_id"])
+        if access not in ("teacher", "admin"):
+            return None
+        playback = get_or_create_playback(conn, lesson_id)
+        item = None
+        if playback["current_assignment_id"]:
+            item = conn.execute(
+                "SELECT * FROM card_assignments WHERE id=? AND lesson_id=?",
+                (playback["current_assignment_id"], lesson_id)).fetchone()
+        if not item:
+            return '<p class="muted">还没有发放任务卡。点“发任务卡”选择一张卡发给全班。</p>'
+        count = conn.execute(
+            "SELECT COUNT(*) FROM card_responses WHERE assignment_id=?", (item["id"],)).fetchone()[0]
+        members = self.member_count(conn, lesson["classroom_id"])
+        return f"""<div class="actions" style="justify-content:space-between">
+          <b>{esc(item['title'])}</b><span class="badge{' warn' if item['status']=='collecting' else ''}">
+          {'收集回答中' if item['status']=='collecting' else '已公布'} · {count}/{members} 人已回答</span></div>
+          <div style="margin-top:16px">{self.assignment_complete_html(conn, item)}</div>"""
+
+    def playback_page(self, conn, user, lesson_id, query):
+        lesson = conn.execute(
+            """SELECT l.*,c.name AS classroom_name,c.teacher_id FROM lessons l
+               JOIN classrooms c ON c.id=l.classroom_id WHERE l.id=?""", (lesson_id,)).fetchone()
+        if not lesson:
+            return None
+        room, access = self.classroom_access(conn, user, lesson["classroom_id"])
+        if not access:
+            return None
+        materials = conn.execute(
+            "SELECT * FROM materials WHERE lesson_id=? ORDER BY id", (lesson_id,)).fetchall()
+        # Convert legacy PPT/PDF on first entry so old lessons also play page by page.
+        for material in materials:
+            if material["file_id"] and material["kind"] in ("ppt", "pdf"):
+                ensure_material_converted(conn, material["id"])
+        materials = conn.execute(
+            "SELECT * FROM materials WHERE lesson_id=? ORDER BY id", (lesson_id,)).fetchall()
+        playback = get_or_create_playback(conn, lesson_id)
+        state = playback_payload(conn, lesson_id)
+        current_assignment = None
+        if state["assignment"]:
+            current_assignment = conn.execute(
+                "SELECT * FROM card_assignments WHERE id=?", (state["assignment"]["id"],)).fetchone()
+        results_html = ""
+        if playback["view_mode"] == "results" and current_assignment and current_assignment["status"] == "published":
+            results_html = f'<div class="results-stage">{self.assignment_complete_html(conn, current_assignment)}</div>'
+
+        material_chips = ""
+        for material in materials:
+            status_text = {
+                "ready": f"{material['page_count'] or 1} 页/份 · 可播放",
+                "converting": "转换中", "pending": "等待转换",
+                "failed": "转换失败", "external": "外链教材",
+            }.get(material["conversion_status"], material["conversion_status"])
+            material_chips += f"""<button type="button" class="material-chip" data-material-id="{material['id']}">
+              {esc(material['title'])}<small>{esc(material['kind'].upper())} · {esc(status_text)}</small></button>"""
+        if not material_chips:
+            material_chips = '<span class="muted">本堂课还没有教材，请先回备课页加载教材。</span>'
+
+        teacher_box = ""
+        student_box = ""
+        if access in ("teacher", "admin"):
+            cards = conn.execute(
+                "SELECT * FROM task_cards WHERE teacher_id=? ORDER BY updated_at DESC",
+                (lesson["teacher_id"],)).fetchall() if access == "teacher" else []
+            card_options = "".join(
+                f'<option value="{c["id"]}">{esc(c["title"])}</option>' for c in cards)
+            publish_form = ""
+            if access == "teacher" and current_assignment and current_assignment["status"] == "collecting":
+                publish_form = f"""<form method="post" action="/assignment/{current_assignment['id']}/publish"
+                  onsubmit="return confirm('公布后播放区会显示完整问题和全班回答，学生不能再修改。确定公布吗？')">
+                  {self.csrf_field()}<input type="hidden" name="return_to" value="play">
+                  <button class="tool-btn primary" type="submit">公布结果</button></form>"""
+            teacher_box = f"""
+            <div class="function-box" id="teacher-function-box">
+              <div class="function-title"><h2>功能框</h2><span class="badge">老师控制全班画面</span>
+              <span class="hint" id="answer-summary"></span></div>
+              <div class="tool-row">
+                <button class="tool-btn" type="button" data-toggle-panel="materials-panel">教材切换</button>
+                <button class="tool-btn" type="button" data-toggle-panel="cards-panel">发任务卡</button>
+                <button class="tool-btn" type="button" data-toggle-panel="answers-panel">查看回答</button>
+                {publish_form}
+                <button class="tool-btn" type="button" id="show-results-btn">公布结果画面</button>
+                <button class="tool-btn" type="button" id="show-material-btn">回到教材</button>
+                <button class="tool-btn" type="button" data-toggle-panel="students-panel">学生名单</button>
+                <button class="tool-btn" type="button" id="fullscreen-btn">全屏播放</button>
+                {f'''<form method="post" action="/lesson/{lesson_id}/playback/end"
+                  onsubmit="return confirm('结束上课后学生会看到未上课状态，确定结束吗？')">
+                  {self.csrf_field()}<button class="tool-btn danger" type="submit">结束上课</button></form>''' if access=='teacher' else ''}
+              </div>
+              <div class="tool-panel" id="materials-panel">
+                <b>切换教材</b><p class="hint">点一份教材，老师和学生播放区会同步切换；PPT/PDF 已转成逐页画面，不需要下载。</p>
+                <div class="material-chips">{material_chips}</div>
+              </div>
+              <div class="tool-panel" id="cards-panel" hidden>
+                <b>发任务卡</b><p class="hint">发放后不离开播放界面，学生下方会出现答题区。</p>
+                {f'''<form method="post" action="/lesson/{lesson_id}/assignments" class="tool-row">
+                  {self.csrf_field()}<input type="hidden" name="return_to" value="play">
+                  <select name="card_id" required style="max-width:420px">{card_options}</select>
+                  <button class="tool-btn primary" type="submit">立即发给全班</button></form>'''
+                 if cards else '<p class="muted">还没有任务卡，请先到“我的任务卡”制作。</p>'}
+              </div>
+              <div class="tool-panel" id="answers-panel" hidden><div id="answers-content">正在读取回答…</div></div>
+              <div class="tool-panel" id="students-panel" hidden>
+                <b>学生名单</b><p class="hint">绿色表示当前任务卡已回答。</p>
+                <div class="student-list" id="student-list"></div>
+              </div>
+            </div>"""
+        else:
+            if current_assignment and current_assignment["status"] == "collecting":
+                components = json.loads(current_assignment["components_json"])
+                own = conn.execute(
+                    "SELECT * FROM card_responses WHERE assignment_id=? AND student_id=?",
+                    (current_assignment["id"], user["id"])).fetchone()
+                own_answers = json.loads(own["answers_json"]) if own else {}
+                fields = "".join(
+                    f"""<div class="component">{self.component_question(c, i + 1)}
+                    {self.component_input(c, own_answers.get(c['id']))}</div>"""
+                    for i, c in enumerate(components))
+                student_box = f"""
+                <div class="function-box" id="student-function-box">
+                  <div class="function-title"><h2>任务卡：{esc(current_assignment['title'])}</h2>
+                  <span class="badge warn">收集回答中 · 不限时</span></div>
+                  <p class="muted">{esc(current_assignment['description'] or '在下方直接回答，公布前只有你和老师能看到你的回答。')}</p>
+                  {f'<div class="alert ok"><span class="a-ico">✓</span><span>你已提交，老师公布前可以修改。</span></div>' if own else ''}
+                  <form method="post" action="/assignment/{current_assignment['id']}/answer" enctype="multipart/form-data">
+                    {self.csrf_field()}<input type="hidden" name="return_to" value="play">{fields}
+                    <button class="btn big sticky-submit" type="submit">{'修改并重新提交' if own else '提交回答'}</button>
+                  </form>
+                </div>"""
+            elif current_assignment and current_assignment["status"] == "published":
+                student_box = """
+                <div class="function-box"><div class="function-title"><h2>老师已公布结果</h2></div>
+                <p class="muted">上方播放区显示完整问题和全班回答；老师切回教材后会继续同步上课。</p></div>"""
+            else:
+                student_box = """
+                <div class="function-box"><div class="function-title"><h2>等待老师发任务卡</h2></div>
+                <p class="muted">先跟随上方播放区听课。老师发卡后，答题区会自动出现在这里。</p></div>"""
+
+        start_banner = ""
+        if not playback["is_live"]:
+            if access == "teacher":
+                start_banner = f"""<div class="alert err"><span class="a-ico">!</span><span>还没开始上课。
+                  <form method="post" action="/lesson/{lesson_id}/playback/start" style="display:inline">
+                  {self.csrf_field()}<button class="tool-btn primary" type="submit">开始上课</button></form></span></div>"""
+            elif access == "student":
+                start_banner = """<div class="alert err"><span class="a-ico">!</span>
+                  <span>老师还没开始上课。开始后这里会自动同步播放教材。</span></div>"""
+        body = f"""
+        <section class="play-shell" id="playback-page" data-lesson-id="{lesson_id}" data-access="{access}">
+          <p class="crumb"><a href="/classroom/{lesson['classroom_id']}">← {esc(lesson['classroom_name'])}</a>
+          · <a href="/lesson/{lesson_id}">备课页</a></p>
+          <div class="play-top"><h1>{esc(lesson['title'])}</h1>
+            <span class="live-dot" id="live-badge"><i></i>{'正在上课' if playback['is_live'] else '未开始'}</span>
+            <span class="badge">{'老师端' if access in ('teacher','admin') else '学生端 · 跟随老师'}</span>
+            <span class="hint">{esc(lesson['description'] or '')}</span></div>
+          {start_banner}
+          <div class="stage-wrap" id="stage-wrap">
+            <div class="stage" id="stage">{results_html or '<div class="stage-empty"><b>正在准备播放区…</b>教材会在这里直接播放，不需要下载。</div>'}
+              <button class="btn sound-overlay" id="enable-sound" type="button" hidden>点击启用声音并同步</button>
+            </div>
+            <div class="stage-caption">
+              <b id="stage-title">课堂播放</b><span id="stage-meta"></span><span class="spacer"></span>
+              <div class="page-controls" id="page-controls">
+                <button type="button" id="prev-page">上一页</button><span id="page-label"></span>
+                <button type="button" id="next-page">下一页</button>
+                <button type="button" id="zoom-out">缩小</button><button type="button" id="zoom-in">放大</button>
+              </div>
+            </div>
+          </div>
+          {teacher_box}{student_box}
+          <input type="hidden" id="playback-csrf" value="{esc(self.csrf_token())}">
+        </section>
+        <script>
+        const lessonId={lesson_id}, access={json.dumps(access)};
+        let state={json.dumps(state, ensure_ascii=False)};
+        let renderedKey='', soundEnabled=false, lastVideoSent=0, answersOpen=false;
+        const stage=document.getElementById('stage'), csrf=document.getElementById('playback-csrf').value;
+        function escHtml(s){{return String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');}}
+        async function control(data){{
+          const body=new URLSearchParams({{csrf,...data}});
+          const r=await fetch('/api/lesson/'+lessonId+'/playback/control',{{method:'POST',body}});
+          if(r.ok){{state=await r.json(); renderState(true);}}
+        }}
+        function stageKey(){{
+          const m=state.material||{{}};
+          return [state.view_mode,state.assignment?.id,state.assignment?.status,m.id,m.page,m.status,m.page_image_url,m.media_url,m.embed_url].join(':');
+        }}
+        function renderState(force=false){{
+          document.getElementById('live-badge').innerHTML='<i></i>'+(state.is_live?'正在上课':'未开始');
+          const m=state.material;
+          document.getElementById('stage-title').textContent=state.view_mode==='results'?'公布结果':(m?m.title:'课堂播放');
+          document.getElementById('stage-meta').textContent=m?((m.kind||'').toUpperCase()+' · '+(m.message||'直接播放')):'';
+          document.getElementById('page-label').textContent=m&&m.page_count>1?(m.page+' / '+m.page_count+' 页'):'';
+          document.getElementById('page-controls').style.display=(access==='teacher'&&state.view_mode==='material'&&m&&m.page_count>1)?'flex':'none';
+          document.querySelectorAll('[data-material-id]').forEach(b=>b.classList.toggle('on',!!m&&Number(b.dataset.materialId)===m.id));
+          const summary=document.getElementById('answer-summary');
+          if(summary) summary.textContent=state.assignment?('当前任务卡：'+state.assignment.title+' · '+state.assignment.responses+'/'+state.members.length+' 人已回答'):'当前没有任务卡';
+          const list=document.getElementById('student-list');
+          if(list) list.innerHTML=state.members.length?state.members.map(s=>'<span class="student-pill '+(s.answered?'done':'')+'">'+escHtml(s.name)+(s.answered?' ✓':'')+'</span>').join(''):'<span class="muted">暂无学生加入</span>';
+          const key=stageKey();
+          if(!force&&key===renderedKey){{syncVideo(); return;}}
+          if(state.view_mode==='results'){{renderedKey=key; return;}}
+          renderedKey=key;
+          const soundBtn=document.getElementById('enable-sound');
+          if(!state.is_live&&access==='student'){{
+            stage.innerHTML='<div class="stage-empty"><b>等待老师开始上课</b>开始后教材会自动同步到这里。</div>'; return;
+          }}
+          if(!m){{
+            stage.innerHTML='<div class="stage-empty"><b>本堂课还没有教材</b>老师在备课页加载 PDF、PPT、图片或视频后，就能在这里直接播放。</div>'; return;
+          }}
+          if(m.page_image_url){{
+            stage.innerHTML='<img class="stage-media" id="stage-img" src="'+escHtml(m.page_image_url)+'" alt="'+escHtml(m.title)+' 第 '+m.page+' 页">';
+            applyZoom(); return;
+          }}
+          if(m.kind==='image'&&(m.media_url||m.embed_url)){{
+            stage.innerHTML='<img class="stage-media" id="stage-img" src="'+escHtml(m.media_url||m.embed_url)+'" alt="'+escHtml(m.title)+'">';
+            applyZoom(); return;
+          }}
+          if(m.kind==='video'&&m.media_url&&/\\.(mp4|webm|mov|m4v)(\\?|$)/i.test(m.media_url)){{
+            stage.innerHTML='<video id="stage-video" playsinline preload="auto" '+(access==='teacher'?'controls':'')+' src="'+escHtml(m.media_url)+'"></video>';
+            const v=document.getElementById('stage-video');
+            if(access==='student'){{v.muted=!soundEnabled; soundBtn.hidden=soundEnabled; stage.appendChild(soundBtn);}}
+            if(access==='teacher') bindTeacherVideo(v);
+            v.addEventListener('loadedmetadata',()=>syncVideo(true));
+            syncVideo(true); return;
+          }}
+          if(m.embed_url){{
+            stage.innerHTML='<iframe src="'+escHtml(m.embed_url)+'" allowfullscreen allow="autoplay; fullscreen; picture-in-picture"></iframe>'
+              +(m.message?'<div class="stage-empty" style="position:absolute;left:18px;bottom:18px;background:rgba(7,20,38,.82);padding:10px 14px;border-radius:12px">'+escHtml(m.message)+'</div>':'');
+            return;
+          }}
+          stage.innerHTML='<div class="stage-empty"><b>'+escHtml(m.title)+'</b>'+escHtml(m.message||'这份教材暂时无法在播放区显示，请老师检查转换状态。')+'</div>';
+        }}
+        function applyZoom(){{const img=document.getElementById('stage-img'); if(img) img.style.transform='scale('+(state.zoom||1)+')';}}
+        function bindTeacherVideo(v){{
+          const send=(force=false)=>{{
+            const now=Date.now(); if(!force&&now-lastVideoSent<1500)return; lastVideoSent=now;
+            control({{action:'video',video_state:v.paused?'paused':'playing',video_position:v.currentTime||0}});
+          }};
+          v.addEventListener('play',()=>send(true)); v.addEventListener('pause',()=>send(true));
+          v.addEventListener('seeked',()=>send(true)); v.addEventListener('timeupdate',()=>send(false));
+        }}
+        function syncVideo(force=false){{
+          const v=document.getElementById('stage-video'); if(!v||access==='teacher')return;
+          const target=state.video?.position||0;
+          if(force||Math.abs((v.currentTime||0)-target)>2){{try{{v.currentTime=target;}}catch(e){{}}}}
+          v.muted=!soundEnabled;
+          if(state.video?.state==='playing'){{v.play().catch(()=>{{document.getElementById('enable-sound').hidden=false;}});}}
+          else v.pause();
+        }}
+        document.getElementById('enable-sound').onclick=()=>{{soundEnabled=true;document.getElementById('enable-sound').hidden=true;syncVideo(true);}};
+        document.querySelectorAll('[data-material-id]').forEach(b=>b.onclick=()=>control({{action:'select_material',material_id:b.dataset.materialId}}));
+        document.querySelectorAll('[data-toggle-panel]').forEach(b=>b.onclick=async()=>{{
+          const panel=document.getElementById(b.dataset.togglePanel);
+          const willOpen=panel.hidden;
+          ['materials-panel','cards-panel','answers-panel','students-panel'].forEach(id=>{{const el=document.getElementById(id); if(el)el.hidden=true;}});
+          panel.hidden=!willOpen; answersOpen=willOpen&&panel.id==='answers-panel';
+          if(answersOpen) refreshAnswers();
+        }});
+        async function refreshAnswers(){{
+          const el=document.getElementById('answers-content'); if(!el)return;
+          try{{const r=await fetch('/lesson/'+lessonId+'/play/answers'); if(r.ok)el.innerHTML=await r.text();}}catch(e){{}}
+        }}
+        const prev=document.getElementById('prev-page'), next=document.getElementById('next-page');
+        if(prev)prev.onclick=()=>control({{action:'set_page',page:Math.max(1,(state.material?.page||1)-1)}});
+        if(next)next.onclick=()=>control({{action:'set_page',page:Math.min(state.material?.page_count||1,(state.material?.page||1)+1)}});
+        const zin=document.getElementById('zoom-in'), zout=document.getElementById('zoom-out');
+        if(zin)zin.onclick=()=>control({{action:'zoom',zoom:Math.min(2.5,(state.zoom||1)+0.15)}});
+        if(zout)zout.onclick=()=>control({{action:'zoom',zoom:Math.max(0.6,(state.zoom||1)-0.15)}});
+        const fs=document.getElementById('fullscreen-btn');
+        if(fs)fs.onclick=()=>{{const el=document.getElementById('stage-wrap'); if(el.requestFullscreen)el.requestFullscreen();}};
+        const showResults=document.getElementById('show-results-btn');
+        if(showResults)showResults.onclick=()=>control({{action:'show_results'}});
+        const showMaterial=document.getElementById('show-material-btn');
+        if(showMaterial)showMaterial.onclick=()=>control({{action:'show_material'}});
+        let lastAssignmentKey=(state.assignment?.id||'')+':'+(state.assignment?.status||'')+':'+state.view_mode+':'+state.is_live;
+        async function poll(){{
+          try{{
+            const r=await fetch('/api/lesson/'+lessonId+'/playback'); if(!r.ok)return;
+            const nextState=await r.json();
+            const key=(nextState.assignment?.id||'')+':'+(nextState.assignment?.status||'')+':'+nextState.view_mode+':'+nextState.is_live;
+            const answersChanged=state.assignment?.responses!==nextState.assignment?.responses;
+            state=nextState;
+            if(key!==lastAssignmentKey){{location.reload(); return;}}
+            renderState(false); applyZoom();
+            if(answersOpen&&answersChanged)refreshAnswers();
+          }}catch(e){{}}
+        }}
+        renderState(true); setInterval(poll,1500);
+        </script>"""
+        return self.layout(lesson["title"] + " · 课堂播放", body, user, query.get("msg", [""])[0])
+
     def file_access(self, conn, user, file_id):
         file_row = conn.execute("SELECT * FROM files WHERE id=?", (file_id,)).fetchone()
         if not file_row or not user:
             return None
         if user["role"] == "admin" or file_row["owner_id"] == user["id"]:
             return file_row
+        page = conn.execute(
+            """SELECT l.classroom_id FROM material_pages mp
+               JOIN materials m ON m.id=mp.material_id JOIN lessons l ON l.id=m.lesson_id
+               WHERE mp.file_id=?""", (file_id,)).fetchone()
+        if page:
+            _, access = self.classroom_access(conn, user, page["classroom_id"])
+            return file_row if access else None
         material = conn.execute(
-            """SELECT l.classroom_id FROM materials m JOIN lessons l ON l.id=m.lesson_id
+            """SELECT l.classroom_id,m.kind FROM materials m JOIN lessons l ON l.id=m.lesson_id
                WHERE m.file_id=?""", (file_id,)).fetchone()
         if material:
             _, access = self.classroom_access(conn, user, material["classroom_id"])
-            return file_row if access else None
+            if not access:
+                return None
+            if access == "student" and material["kind"] in ("ppt", "pdf"):
+                return None
+            return file_row
         # Answer images: teacher of the assignment, the student owner, or class
         # members after the teacher publishes the result.
         for row in conn.execute(
@@ -1236,6 +1922,30 @@ class Handler(BaseHTTPRequestHandler):
                     return self.redirect("/login?next=" + quote(path, safe="/"))
                 page = self.lesson_page(conn, user, int(match.group(1)), query)
                 return self.send_bytes(page) if page else self.not_found(user)
+            match = re.fullmatch(r"/lesson/(\d+)/play", path)
+            if match:
+                if not user:
+                    return self.redirect("/login?next=" + quote(path, safe="/"))
+                page = self.playback_page(conn, user, int(match.group(1)), query)
+                return self.send_bytes(page) if page else self.not_found(user)
+            match = re.fullmatch(r"/lesson/(\d+)/play/answers", path)
+            if match:
+                if not user:
+                    return self.send_bytes('{"error":"forbidden"}', 403, "application/json")
+                fragment = self.playback_answers_fragment(conn, user, int(match.group(1)))
+                return self.send_bytes(fragment) if fragment is not None else self.not_found(user)
+            match = re.fullmatch(r"/api/lesson/(\d+)/playback", path)
+            if match:
+                lesson_id = int(match.group(1))
+                lesson = conn.execute("SELECT * FROM lessons WHERE id=?", (lesson_id,)).fetchone()
+                if not lesson or not user:
+                    return self.send_bytes('{"error":"not found"}', 404, "application/json")
+                _, access = self.classroom_access(conn, user, lesson["classroom_id"])
+                if not access:
+                    return self.send_bytes('{"error":"forbidden"}', 403, "application/json")
+                return self.send_bytes(json.dumps(playback_payload(conn, lesson_id), ensure_ascii=False),
+                                       content_type="application/json; charset=utf-8",
+                                       headers=[("Cache-Control", "no-store")])
             match = re.fullmatch(r"/assignment/(\d+)", path)
             if match:
                 if not user:
@@ -1275,14 +1985,25 @@ class Handler(BaseHTTPRequestHandler):
                 file_path = UPLOAD_DIR / file_row["stored_name"]
                 if not file_path.exists():
                     return self.not_found(user)
-                disposition = "inline"
-                if Path(file_row["original_name"]).suffix.lower() in (".ppt", ".pptx"):
-                    disposition = "attachment"
-                return self.send_bytes(
-                    file_path.read_bytes(), content_type=file_row["mime_type"],
-                    headers=[("Content-Disposition",
-                              f"{disposition}; filename*=UTF-8''{quote(file_row['original_name'])}"),
-                             ("Cache-Control", "private, max-age=3600")])
+                data = file_path.read_bytes()
+                headers = [("Content-Disposition",
+                            f"inline; filename*=UTF-8''{quote(file_row['original_name'])}"),
+                           ("Cache-Control", "private, max-age=3600"),
+                           ("Accept-Ranges", "bytes")]
+                range_header = self.headers.get("Range", "")
+                range_match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header.strip())
+                if range_match and data:
+                    start = int(range_match.group(1)) if range_match.group(1) else 0
+                    end = int(range_match.group(2)) if range_match.group(2) else len(data) - 1
+                    if range_match.group(1) == "" and range_match.group(2):
+                        start = max(0, len(data) - int(range_match.group(2)))
+                        end = len(data) - 1
+                    start = min(max(0, start), len(data) - 1)
+                    end = min(max(start, end), len(data) - 1)
+                    headers.append(("Content-Range", f"bytes {start}-{end}/{len(data)}"))
+                    return self.send_bytes(data[start:end + 1], 206,
+                                           content_type=file_row["mime_type"], headers=headers)
+                return self.send_bytes(data, content_type=file_row["mime_type"], headers=headers)
             return self.not_found(user)
         except Exception as exc:
             print(f"GET error {path}: {exc!r}", flush=True)
@@ -1524,6 +2245,129 @@ class Handler(BaseHTTPRequestHandler):
             conn.commit()
             return self.redirect("/student?msg=" + quote("已退出教室"))
 
+        # Classroom playback mode
+        match = re.fullmatch(r"/lesson/(\d+)/playback/(start|end)", path)
+        if match:
+            if not self.require_role(user, ("teacher",), path):
+                return
+            lesson_id, action = int(match.group(1)), match.group(2)
+            lesson = conn.execute("SELECT * FROM lessons WHERE id=?", (lesson_id,)).fetchone()
+            if not lesson:
+                return self.not_found(user)
+            _, access = self.classroom_access(conn, user, lesson["classroom_id"])
+            if access != "teacher":
+                return self.not_found(user)
+            playback = get_or_create_playback(conn, lesson_id)
+            if action == "start":
+                first = conn.execute(
+                    "SELECT id FROM materials WHERE lesson_id=? ORDER BY id LIMIT 1",
+                    (lesson_id,)).fetchone()
+                current = playback["current_material_id"] or (first["id"] if first else None)
+                if current:
+                    ensure_material_converted(conn, current)
+                conn.execute(
+                    """UPDATE lesson_playback SET is_live=1,current_material_id=?,
+                       current_page=CASE WHEN current_material_id=? THEN current_page ELSE 1 END,
+                       view_mode='material',video_state='paused',started_at=?,ended_at=NULL,updated_at=?
+                       WHERE lesson_id=?""",
+                    (current, current, now_iso(), now_iso(), lesson_id))
+                conn.commit()
+                return self.redirect(f"/lesson/{lesson_id}/play?msg=" + quote("已开始上课，学生端会同步播放"))
+            conn.execute(
+                """UPDATE lesson_playback SET is_live=0,video_state='paused',
+                   ended_at=?,updated_at=? WHERE lesson_id=?""",
+                (now_iso(), now_iso(), lesson_id))
+            conn.commit()
+            return self.redirect(f"/lesson/{lesson_id}?msg=" + quote("已结束上课"))
+        match = re.fullmatch(r"/api/lesson/(\d+)/playback/control", path)
+        if match:
+            if not user or user["role"] != "teacher":
+                return self.send_bytes('{"error":"forbidden"}', 403, "application/json")
+            lesson_id = int(match.group(1))
+            lesson = conn.execute("SELECT * FROM lessons WHERE id=?", (lesson_id,)).fetchone()
+            if not lesson:
+                return self.send_bytes('{"error":"not found"}', 404, "application/json")
+            _, access = self.classroom_access(conn, user, lesson["classroom_id"])
+            if access != "teacher":
+                return self.send_bytes('{"error":"forbidden"}', 403, "application/json")
+            playback = get_or_create_playback(conn, lesson_id)
+            action = self.field(form, "action")
+            if action == "select_material":
+                material = conn.execute(
+                    "SELECT * FROM materials WHERE id=? AND lesson_id=?",
+                    (self.int_field(form, "material_id"), lesson_id)).fetchone()
+                if not material:
+                    return self.send_bytes('{"error":"material not found"}', 404, "application/json")
+                ensure_material_converted(conn, material["id"])
+                conn.execute(
+                    """UPDATE lesson_playback SET is_live=1,current_material_id=?,current_page=1,
+                       view_mode='material',video_state='paused',video_position=0,
+                       video_updated_at=?,zoom=1,updated_at=? WHERE lesson_id=?""",
+                    (material["id"], now_iso(), now_iso(), lesson_id))
+            elif action == "set_page":
+                material = conn.execute(
+                    "SELECT * FROM materials WHERE id=?", (playback["current_material_id"],)).fetchone()
+                page_count = max(1, int(material["page_count"] or 1)) if material else 1
+                page = min(max(1, self.int_field(form, "page", 1)), page_count)
+                conn.execute(
+                    "UPDATE lesson_playback SET current_page=?,view_mode='material',updated_at=? WHERE lesson_id=?",
+                    (page, now_iso(), lesson_id))
+            elif action == "zoom":
+                try:
+                    zoom = float(self.field(form, "zoom", "1"))
+                except Exception:
+                    zoom = 1
+                conn.execute(
+                    "UPDATE lesson_playback SET zoom=?,updated_at=? WHERE lesson_id=?",
+                    (min(2.5, max(0.6, zoom)), now_iso(), lesson_id))
+            elif action == "video":
+                state_value = self.field(form, "video_state", "paused")
+                if state_value not in ("playing", "paused"):
+                    state_value = "paused"
+                try:
+                    position = max(0, float(self.field(form, "video_position", "0")))
+                except Exception:
+                    position = 0
+                conn.execute(
+                    """UPDATE lesson_playback SET video_state=?,video_position=?,
+                       video_updated_at=?,updated_at=? WHERE lesson_id=?""",
+                    (state_value, position, now_iso(), now_iso(), lesson_id))
+            elif action == "show_material":
+                conn.execute(
+                    "UPDATE lesson_playback SET view_mode='material',updated_at=? WHERE lesson_id=?",
+                    (now_iso(), lesson_id))
+            elif action == "show_results":
+                item = conn.execute(
+                    "SELECT * FROM card_assignments WHERE id=? AND lesson_id=?",
+                    (playback["current_assignment_id"], lesson_id)).fetchone()
+                if not item or item["status"] != "published":
+                    return self.send_bytes(
+                        json.dumps({"error": "结果尚未公布，请先公布结果"}, ensure_ascii=False),
+                        400, "application/json; charset=utf-8")
+                conn.execute(
+                    "UPDATE lesson_playback SET view_mode='results',updated_at=? WHERE lesson_id=?",
+                    (now_iso(), lesson_id))
+            else:
+                return self.send_bytes('{"error":"unknown action"}', 400, "application/json")
+            conn.commit()
+            return self.send_bytes(json.dumps(playback_payload(conn, lesson_id), ensure_ascii=False),
+                                   content_type="application/json; charset=utf-8",
+                                   headers=[("Cache-Control", "no-store")])
+        match = re.fullmatch(r"/materials/(\d+)/reconvert", path)
+        if match:
+            if not self.require_role(user, ("teacher",), path):
+                return
+            material = conn.execute(
+                """SELECT m.*,l.classroom_id FROM materials m JOIN lessons l ON l.id=m.lesson_id
+                   WHERE m.id=?""", (int(match.group(1)),)).fetchone()
+            if not material:
+                return self.not_found(user)
+            _, access = self.classroom_access(conn, user, material["classroom_id"])
+            if access != "teacher":
+                return self.not_found(user)
+            ensure_material_converted(conn, material["id"], force=True)
+            return self.redirect(f"/lesson/{material['lesson_id']}?msg=" + quote("教材已重新转换"))
+
         # Materials
         match = re.fullmatch(r"/lesson/(\d+)/materials", path)
         if match:
@@ -1551,11 +2395,18 @@ class Handler(BaseHTTPRequestHandler):
                 external_url = ""
             elif not re.match(r"https?://", external_url, re.I):
                 return self.redirect(f"/lesson/{lesson_id}?msg=" + quote("教材链接必须以 http:// 或 https:// 开头"))
-            conn.execute(
+            cur = conn.execute(
                 "INSERT INTO materials(lesson_id,title,kind,file_id,external_url,created_at) VALUES(?,?,?,?,?,?)",
                 (lesson_id, title, kind, file_id, external_url, now_iso()))
             conn.commit()
-            return self.redirect(f"/lesson/{lesson_id}?msg=" + quote("教材已加载到本堂课"))
+            converted = ensure_material_converted(conn, cur.lastrowid)
+            if converted and converted["conversion_status"] == "failed":
+                message = "教材已保存，但转换失败：" + (converted["conversion_error"] or "请重新转换")
+            elif kind in ("ppt", "pdf") and file_id:
+                message = f"教材已加载并转换成 {converted['page_count']} 页播放画面"
+            else:
+                message = "教材已加载到本堂课，上课时直接播放"
+            return self.redirect(f"/lesson/{lesson_id}?msg=" + quote(message))
         match = re.fullmatch(r"/materials/(\d+)/delete", path)
         if match:
             if not self.require_role(user, ("teacher",), path):
@@ -1568,7 +2419,17 @@ class Handler(BaseHTTPRequestHandler):
             _, access = self.classroom_access(conn, user, material["classroom_id"])
             if access != "teacher":
                 return self.not_found(user)
+            page_files = conn.execute(
+                "SELECT f.id,f.stored_name FROM material_pages mp JOIN files f ON f.id=mp.file_id WHERE mp.material_id=?", (material["id"],)).fetchall()
+            original = conn.execute(
+                "SELECT id,stored_name FROM files WHERE id=?", (material["file_id"],)).fetchone() if material["file_id"] else None
             conn.execute("DELETE FROM materials WHERE id=?", (material["id"],))
+            for page_file in page_files:
+                conn.execute("DELETE FROM files WHERE id=?", (page_file["id"],))
+                (UPLOAD_DIR / page_file["stored_name"]).unlink(missing_ok=True)
+            if original:
+                conn.execute("DELETE FROM files WHERE id=?", (original["id"],))
+                (UPLOAD_DIR / original["stored_name"]).unlink(missing_ok=True)
             conn.commit()
             return self.redirect(f"/lesson/{material['lesson_id']}?msg=" + quote("教材已删除"))
 
@@ -1646,7 +2507,13 @@ class Handler(BaseHTTPRequestHandler):
                    VALUES(?,?,?,?,?,?,?,'collecting',?)""",
                 (card["id"], lesson_id, lesson["classroom_id"], user["id"], card["title"],
                  card["description"], card["components_json"], now_iso()))
+            get_or_create_playback(conn, lesson_id)
+            conn.execute(
+                "UPDATE lesson_playback SET is_live=1,current_assignment_id=?,view_mode='material',updated_at=? WHERE lesson_id=?",
+                (cur.lastrowid, now_iso(), lesson_id))
             conn.commit()
+            if self.field(form, "return_to") == "play":
+                return self.redirect(f"/lesson/{lesson_id}/play?msg=" + quote("任务卡已发给全班，学生下方可直接回答"))
             return self.redirect(f"/assignment/{cur.lastrowid}?msg=" + quote("任务卡已发给全班，正在收集回答"))
 
         # Student answer
@@ -1703,6 +2570,8 @@ class Handler(BaseHTTPRequestHandler):
                    ON CONFLICT(assignment_id,student_id) DO UPDATE SET answers_json=excluded.answers_json,updated_at=excluded.updated_at""",
                 (assignment_id, user["id"], json.dumps(answers, ensure_ascii=False), now_iso(), now_iso()))
             conn.commit()
+            if self.field(form, "return_to") == "play":
+                return self.redirect(f"/lesson/{item['lesson_id']}/play?msg=" + quote("回答已提交，老师可以看到"))
             return self.redirect(f"/assignment/{assignment_id}?msg=" + quote("回答已提交，老师可以看到"))
 
         # Publish results
@@ -1717,7 +2586,13 @@ class Handler(BaseHTTPRequestHandler):
             conn.execute(
                 "UPDATE card_assignments SET status='published',published_at=? WHERE id=?",
                 (now_iso(), assignment_id))
+            get_or_create_playback(conn, item["lesson_id"])
+            conn.execute(
+                "UPDATE lesson_playback SET current_assignment_id=?,view_mode='results',video_state='paused',updated_at=? WHERE lesson_id=?",
+                (assignment_id, now_iso(), item["lesson_id"]))
             conn.commit()
+            if self.field(form, "return_to") == "play":
+                return self.redirect(f"/lesson/{item['lesson_id']}/play?msg=" + quote("结果已公布，播放区显示完整问答"))
             return self.redirect(f"/assignment/{assignment_id}?msg=" + quote("结果已公布给全班"))
         return self.not_found(user)
 
