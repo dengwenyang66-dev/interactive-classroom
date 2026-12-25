@@ -1,0 +1,21 @@
+[Unit]
+Description=Free Online Course Platform MVP
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/interactive-classroom
+EnvironmentFile=/etc/course-platform.env
+ExecStart=/usr/bin/python3 /opt/interactive-classroom/app.py
+Restart=on-failure
+RestartSec=3
+User=www-data
+Group=www-data
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/interactive-classroom/data
+
+[Install]
+WantedBy=multi-user.target
