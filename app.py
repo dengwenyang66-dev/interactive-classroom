@@ -29,6 +29,7 @@ UPLOAD_DIR = Path(os.environ.get("CLASSROOM_UPLOADS", BASE_DIR / "data" / "uploa
 HOST = os.environ.get("COURSE_HOST", "127.0.0.1")
 PORT = int(os.environ.get("COURSE_PORT", "18080"))
 SITE_NAME = os.environ.get("CLASSROOM_SITE_NAME", "互动教室")
+APP_VERSION = "0.2.0"
 COOKIE_SECURE = os.environ.get("COURSE_COOKIE_SECURE", "0") == "1"
 SESSION_DAYS = 30
 MAX_REQUEST = 62 * 1024 * 1024
@@ -54,36 +55,133 @@ MATERIAL_EXTS = {
 }
 
 CSS = r"""
-:root{--bg:#f4f7fb;--card:#fff;--ink:#14213d;--muted:#667085;--line:#e4e9f2;--brand:#0f766e;--brand2:#155eef;--danger:#b42318;--ok:#067647;--warn:#93370d;--radius:18px}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink)}
-a{color:inherit;text-decoration:none}.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
-header{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.nav{min-height:66px;display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:8px 0}.logo{font-size:22px;font-weight:850}.logo span{color:var(--brand)}
-.navlinks{display:flex;gap:18px;color:#344054}.spacer{flex:1}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:999px;padding:11px 19px;background:var(--brand);color:#fff;font-weight:700;cursor:pointer;font-size:15px}
-.btn:hover{filter:brightness(.96)}.btn.secondary{background:#fff;color:var(--ink);border-color:var(--line)}.btn.blue{background:var(--brand2)}.btn.danger{background:#fff;color:var(--danger);border-color:#f3c6c1}.btn.small{padding:7px 13px;font-size:14px}.btn.big{width:100%;padding:16px;font-size:18px;border-radius:16px}
-.hero{padding:58px 0 40px;background:radial-gradient(circle at 85% 5%,#ccfbf1 0,transparent 35%),linear-gradient(135deg,#eef6ff,#f0fdf9)}
-.hero h1{font-size:clamp(34px,5vw,56px);line-height:1.1;margin:0 0 16px;max-width:780px}.hero p{font-size:18px;color:#475467;line-height:1.7;max-width:720px}
-.section{padding:34px 0}.sectionhead{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:20px;flex-wrap:wrap}.sectionhead h2{margin:0;font-size:29px}
+:root{
+--bg:#eef2f7;--surface:#fff;--surface2:#f8fafc;--ink:#0f1f38;--ink2:#34465e;--muted:#68788d;--line:#dbe4ef;
+--brand:#0e7c6b;--brand-dark:#0a5f52;--brand-soft:#e6f5f1;--navy:#102a4c;--navy2:#173d6b;--blue:#2563eb;--blue-soft:#e8effd;
+--amber:#d97706;--amber-soft:#fef3d8;--danger:#b42318;--danger-soft:#fef1f0;--ok:#067647;--ok-soft:#e9f9f0;
+--radius:18px;--radius-sm:12px;--shadow:0 10px 30px rgba(16,42,76,.08);--shadow-lg:0 24px 60px rgba(16,42,76,.16);
+--font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:var(--font);background:var(--bg);color:var(--ink);line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}a:hover{color:var(--brand-dark)}::selection{background:#bfe8dd}
+.wrap{max-width:1200px;margin:0 auto;padding:0 22px}
+header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav{min-height:68px;display:flex;align-items:center;gap:18px;padding:8px 0}
+.logo{display:flex;align-items:center;gap:11px;font-size:21px;font-weight:850;letter-spacing:.01em;color:var(--navy);white-space:nowrap}
+.logo-mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(140deg,var(--navy2),var(--brand));display:grid;place-items:center;color:#fff;box-shadow:0 8px 18px rgba(14,124,107,.3);flex:none}
+.logo-mark svg{width:22px;height:22px}.logo small{display:block;font-size:10.5px;font-weight:600;color:var(--muted);letter-spacing:.22em;line-height:1}
+.navlinks{display:flex;gap:6px}.navlinks a,.account-link{padding:8px 13px;border-radius:999px;color:var(--ink2);font-weight:600;font-size:14.5px}
+.navlinks a:hover,.account-link:hover{background:var(--brand-soft);color:var(--brand-dark)}
+.spacer{flex:1}.user-chip{display:flex;align-items:center;gap:9px}.avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(140deg,var(--brand),var(--navy2));color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:12px;padding:11px 20px;background:var(--brand);color:#fff;font-weight:700;cursor:pointer;font-size:15px;font-family:inherit;transition:transform .12s,box-shadow .12s,background .12s;box-shadow:0 6px 16px rgba(14,124,107,.22)}
+.btn:hover{background:var(--brand-dark);color:#fff;transform:translateY(-1px)}.btn:active{transform:translateY(0)}
+.btn.secondary{background:#fff;color:var(--ink2);border-color:var(--line);box-shadow:none}.btn.secondary:hover{border-color:#b9c9dc;background:var(--surface2);color:var(--ink)}
+.btn.blue{background:var(--blue);box-shadow:0 6px 16px rgba(37,99,235,.25)}.btn.danger{background:#fff;color:var(--danger);border-color:#f2c4bf;box-shadow:none}
+.btn.danger:hover{background:var(--danger-soft);color:var(--danger)}.btn.small{padding:8px 14px;font-size:14px;border-radius:10px}
+.btn.big{width:100%;padding:16px;font-size:17.5px;border-radius:14px}.btn[disabled]{opacity:.65;pointer-events:none}
+.btn .spin{width:16px;height:16px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:rot .7s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.hero{position:relative;overflow:hidden;background:linear-gradient(125deg,#0d2445 0%,#14406e 52%,#0e7c6b 130%);color:#fff;padding:64px 0 72px}
+.hero::after{content:"";position:absolute;inset:auto -120px -220px auto;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,.28),transparent 65%)}
+.hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border:1px solid rgba(255,255,255,.32);border-radius:999px;font-size:13px;font-weight:700;letter-spacing:.06em;background:rgba(255,255,255,.1)}
+.hero h1{font-size:clamp(36px,5.2vw,58px);line-height:1.12;margin:20px 0 16px;letter-spacing:-.01em}
+.hero h1 em{font-style:normal;color:#5eead4}.hero p{font-size:17.5px;color:#d7e5f4;line-height:1.75;max-width:600px;margin:0 0 28px}
+.hero .btn{background:#fff;color:var(--navy);box-shadow:0 10px 24px rgba(0,0,0,.22)}.hero .btn:hover{background:#eaf6f2;color:var(--navy)}
+.hero .btn.secondary{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}.hero .btn.secondary:hover{background:rgba(255,255,255,.12);color:#fff}
+.hero-points{display:flex;gap:22px;flex-wrap:wrap;margin-top:30px;color:#c9dcee;font-size:14px;font-weight:600}
+.hero-points span{display:flex;align-items:center;gap:7px}.hero-points i{width:7px;height:7px;border-radius:50%;background:#5eead4;flex:none}
+.mock{background:rgba(255,255,255,.97);color:var(--ink);border-radius:22px;padding:24px;box-shadow:var(--shadow-lg);transform:rotate(1.2deg)}
+.mock-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}.mock h3{margin:0;font-size:19px}
+.mock .q{font-size:17px;font-weight:750;margin:14px 0 4px}.mock-opt{border:2px solid var(--line);border-radius:13px;padding:13px 15px;margin:9px 0;font-weight:650;color:var(--ink2)}
+.mock-opt.on{border-color:var(--brand);background:var(--brand-soft);color:var(--brand-dark)}
+.mock-bar{height:9px;background:#e6edf5;border-radius:999px;overflow:hidden;margin:16px 0 8px}.mock-bar i{display:block;height:100%;width:78%;background:linear-gradient(90deg,var(--brand),#2dd4bf)}
+.section{padding:38px 0 46px}.sectionhead{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:22px;flex-wrap:wrap}
+.sectionhead h2{margin:0;font-size:30px;letter-spacing:-.01em;color:var(--navy)}.sectionhead .sub{color:var(--muted);margin:6px 0 0}
+.page-band{background:linear-gradient(120deg,var(--navy),var(--navy2) 60%,#0f6a5c);color:#fff;border-radius:22px;padding:30px 32px;margin-bottom:24px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.page-band::after{content:"";position:absolute;right:-70px;top:-90px;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,.32),transparent 65%)}
+.page-band h2{color:#fff;font-size:31px;margin:10px 0 6px;position:relative;z-index:1}.page-band p{color:#cfdff0;margin:0;position:relative;z-index:1}
+.page-band .badge{background:rgba(255,255,255,.16);color:#bff3e4}.page-band .actions{position:relative;z-index:1}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.card,.panel{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 8px 28px rgba(16,24,40,.05)}.card{padding:22px}.panel{padding:26px}
-.card h3{margin:0 0 9px;font-size:21px}.muted,.hint{color:var(--muted)}.hint{font-size:13px;line-height:1.55}.meta{display:flex;gap:12px;flex-wrap:wrap;color:#475467;font-size:14px}
-.badge{display:inline-block;padding:4px 10px;border-radius:999px;background:#e0f2f1;color:#115e59;font-size:13px;font-weight:700}.badge.warn{background:#fef0c7;color:var(--warn)}.badge.blue{background:#e0ebff;color:#1849a9}.badge.gray{background:#eaecf0;color:#344054}
-input,select,textarea{width:100%;border:1px solid #cfd8e3;border-radius:12px;padding:12px 14px;font:inherit;background:#fff;color:var(--ink)}textarea{min-height:96px;resize:vertical}
-label{display:block;font-weight:700;margin:16px 0 7px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.full{grid-column:1/-1}.check{display:flex;align-items:center;gap:9px;margin-top:18px;font-weight:600}.check input{width:auto}
-.alert{border-radius:12px;padding:13px 16px;margin:18px 0;line-height:1.55}.alert.ok{background:#ecfdf3;color:var(--ok);border:1px solid #abefc6}.alert.err{background:#fef3f2;color:var(--danger);border:1px solid #fecdca}
-.authbox{max-width:470px;margin:48px auto}.authbox h1{margin-top:0}.actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:#475467;font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:21px}.stat b{font-size:31px;display:block}.stat span{color:var(--muted)}
-.invite{font-size:30px;letter-spacing:.18em;font-weight:900;background:#f0fdf9;border:1px dashed #5eead4;border-radius:14px;padding:14px;text-align:center}
-.lessonrow,.materialrow,.taskrow{display:flex;align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}.grow{flex:1}.empty{padding:42px;text-align:center;color:var(--muted)}
-.taskcard{max-width:780px;margin:0 auto}.component{margin:22px 0}.component h3{font-size:21px;line-height:1.45;margin:0 0 8px}.required{color:var(--danger)}
-.choice{display:block;border:2px solid var(--line);border-radius:16px;padding:16px 18px;margin:11px 0;cursor:pointer;font-size:17px;background:#fff}.choice:hover{border-color:#99f6e4}.choice input{width:auto;margin-right:11px;transform:scale(1.25)}
-.answer{background:#f8fafc;border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0;line-height:1.7;white-space:pre-wrap}.answer img,.material-preview img{max-width:100%;border-radius:14px}.material-preview video,.material-preview iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#000}
-.builder-row{border:1px solid var(--line);border-radius:16px;padding:18px;margin:16px 0;background:#fbfdff}.builder-head{display:flex;gap:10px;align-items:center}.builder-head b{flex:1}
-.progress{height:11px;background:#e4e9f2;border-radius:999px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2))}
-footer{padding:34px 0;color:var(--muted);border-top:1px solid var(--line);margin-top:28px;background:#fff}
-@media(max-width:900px){.grid{grid-template-columns:1fr 1fr}.stats{grid-template-columns:1fr 1fr}.navlinks{display:none}}
-@media(max-width:620px){.grid,.grid2,.formgrid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.panel{padding:20px}.hero{padding-top:40px}.choice{padding:18px}.btn{padding:10px 15px}}
+.card,.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card{padding:24px;transition:transform .15s,box-shadow .15s}.card:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg)}
+.panel{padding:28px}.card h3{margin:0 0 8px;font-size:20.5px;color:var(--navy)}.panel h3{color:var(--navy)}
+.feature-ico,.empty-ico{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-dark);margin-bottom:16px}
+.feature-ico svg,.empty-ico svg{width:25px;height:25px}.feature-ico.blue{background:var(--blue-soft);color:var(--blue)}.feature-ico.amber{background:var(--amber-soft);color:var(--amber)}
+.muted{color:var(--muted)}.hint{color:var(--muted);font-size:13px;line-height:1.6}.meta{display:flex;gap:8px;flex-wrap:wrap;color:var(--ink2);font-size:13.5px;margin-top:14px}
+.meta span{background:var(--surface2);border:1px solid var(--line);padding:5px 11px;border-radius:999px;font-weight:600}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:999px;background:var(--brand-soft);color:var(--brand-dark);font-size:13px;font-weight:750}
+.badge.warn{background:var(--amber-soft);color:#92400e}.badge.blue{background:var(--blue-soft);color:#1d4fb8}.badge.gray{background:#e9eef5;color:var(--ink2)}
+.badge .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+input,select,textarea{width:100%;border:1.5px solid #cbd8e6;border-radius:12px;padding:12.5px 15px;font:inherit;background:#fff;color:var(--ink);transition:border-color .12s,box-shadow .12s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px rgba(14,124,107,.14)}
+textarea{min-height:96px;resize:vertical}label{display:block;font-weight:700;margin:17px 0 7px;color:var(--ink2);font-size:14.5px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}.full{grid-column:1/-1}
+.check{display:flex;align-items:center;gap:10px;margin-top:18px;font-weight:650;cursor:pointer}.check input{width:19px;height:19px;accent-color:var(--brand)}
+.alert{display:flex;gap:11px;align-items:flex-start;border-radius:14px;padding:15px 18px;margin:18px 0;line-height:1.6;font-weight:600}
+.alert.ok{background:var(--ok-soft);color:var(--ok);border:1px solid #a9e8c5}.alert.err{background:var(--danger-soft);color:var(--danger);border:1px solid #f5c6c1}
+.alert .a-ico{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:currentColor;color:#fff;font-size:13px;font-weight:900;margin-top:1px}
+.alert.ok .a-ico{color:var(--ok-soft)}.alert.err .a-ico{color:var(--danger-soft)}
+.auth-wrap{display:grid;grid-template-columns:1fr 1fr;gap:0;max-width:1020px;margin:44px auto;border-radius:24px;overflow:hidden;box-shadow:var(--shadow-lg);border:1px solid var(--line);background:#fff}
+.auth-side{background:linear-gradient(150deg,var(--navy),var(--navy2) 55%,#0f6a5c);color:#fff;padding:44px 40px;display:flex;flex-direction:column;justify-content:center}
+.auth-side h2{font-size:31px;line-height:1.3;margin:18px 0 12px}.auth-side p{color:#cfdff0;line-height:1.75;margin:0}
+.auth-side ul{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:13px;color:#e4eef9;font-weight:600}
+.auth-side li{display:flex;gap:10px;align-items:center}.auth-side li i{width:22px;height:22px;border-radius:50%;background:rgba(94,234,212,.2);color:#5eead4;display:grid;place-items:center;font-style:normal;font-size:12px;flex:none}
+.authbox{padding:44px 42px}.authbox h1{margin:0 0 8px;font-size:29px;color:var(--navy)}
+.authbox.center{max-width:540px;margin:44px auto}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:13px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-size:13px;letter-spacing:.04em}tr:last-child td{border-bottom:none}
+.table-scroll{overflow-x:auto}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.stat{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:var(--shadow)}
+.stat b{font-size:33px;display:block;color:var(--navy);line-height:1.15}.stat span{color:var(--muted);font-weight:600;font-size:14px}
+.invite{font-size:34px;letter-spacing:.22em;font-weight:900;background:linear-gradient(120deg,var(--brand-soft),var(--blue-soft));border:1.5px dashed #6fc7b4;color:var(--navy);border-radius:16px;padding:18px 10px 18px 22px;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.lessonrow,.materialrow,.taskrow{display:flex;align-items:center;gap:16px;padding:18px 6px;border-bottom:1px solid var(--line)}
+.lessonrow:last-child,.taskrow:last-child{border-bottom:none}
+.row-ico{width:46px;height:46px;border-radius:13px;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;flex:none}
+.row-ico svg{width:23px;height:23px}.row-ico.teal{background:var(--brand-soft);color:var(--brand-dark)}.row-ico.amber{background:var(--amber-soft);color:var(--amber)}
+.grow{flex:1;min-width:0}.grow b{font-size:17px;color:var(--navy)}
+.empty{padding:46px 30px;text-align:center;color:var(--muted)}.empty-ico{margin:0 auto 14px;width:56px;height:56px;border-radius:17px}
+.empty b{display:block;color:var(--ink2);font-size:17px;margin-bottom:5px}
+.taskcard{max-width:820px;margin:0 auto;padding:0;overflow:hidden}
+.taskcard-head{background:linear-gradient(120deg,var(--navy),#0f6a5c);color:#fff;padding:26px 32px}
+.taskcard-head h2{margin:10px 0 4px;font-size:27px;color:#fff}.taskcard-head p{margin:0;color:#cfdff0}
+.taskcard-body{padding:8px 32px 32px}
+.component{margin:26px 0}.component h3{font-size:20px;line-height:1.5;margin:0 0 10px;color:var(--navy)}
+.q-num{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:9px;background:var(--brand-soft);color:var(--brand-dark);font-size:14px;font-weight:850;margin-right:9px;vertical-align:2px}
+.required{color:var(--danger)}
+.choice{display:flex;align-items:center;gap:12px;border:2px solid var(--line);border-radius:15px;padding:17px 18px;margin:11px 0;cursor:pointer;font-size:17px;font-weight:650;background:#fff;transition:border-color .12s,background .12s}
+.choice:hover{border-color:#8fd3c2;background:#fbfffd}.choice:has(input:checked){border-color:var(--brand);background:var(--brand-soft);color:var(--brand-dark)}
+.choice input{width:21px;height:21px;accent-color:var(--brand);flex:none;margin:0}
+.answer{background:var(--surface2);border:1px solid var(--line);border-radius:13px;padding:15px 17px;margin:10px 0;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.answer img,.material-preview img{max-width:100%;border-radius:13px}
+.material-preview{margin-top:14px}.material-preview video,.material-preview iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#0b1526}
+.builder-row{border:1.5px solid var(--line);border-radius:16px;padding:20px;margin:16px 0;background:var(--surface2)}
+.builder-head{display:flex;gap:9px;align-items:center}.builder-head b{flex:1;color:var(--navy)}
+.progress{height:12px;background:#e3ebf4;border-radius:999px;overflow:hidden}.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),#2dd4bf);border-radius:999px;transition:width .4s}
+.answers-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.answer-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px}
+.answer-card h3{margin:0;font-size:19px;color:var(--navy)}
+.join-panel{background:linear-gradient(120deg,var(--navy),var(--navy2) 60%,#0f6a5c);color:#fff;border-radius:22px;padding:30px 32px;margin-bottom:24px;box-shadow:var(--shadow)}
+.join-panel h3{color:#fff;margin:0 0 6px;font-size:22px}.join-panel p{color:#cfdff0;margin:0 0 18px}
+.join-form{display:flex;gap:12px;flex-wrap:wrap}.join-form input{max-width:300px;font-size:19px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;text-align:center;border:none}
+.join-form .btn{background:#fff;color:var(--navy);padding:13px 26px}.join-form .btn:hover{background:#eaf6f2;color:var(--navy)}
+.card-strip{height:7px;border-radius:99px;background:linear-gradient(90deg,var(--brand),#2dd4bf,var(--blue));margin:-24px -24px 18px;border-radius:18px 18px 0 0}
+.crumb{color:var(--muted);font-weight:650;font-size:14px;margin:0 0 14px}.crumb a:hover{color:var(--brand-dark)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:8px}
+.step{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:24px;box-shadow:var(--shadow)}
+.step b.num{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:var(--navy);color:#fff;margin-bottom:14px}
+.step h3{margin:0 0 7px;color:var(--navy);font-size:18px}
+footer{padding:36px 0;color:var(--muted);border-top:1px solid var(--line);margin-top:20px;background:#fff;font-size:14px}
+.footer-in{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.sticky-submit{position:sticky;bottom:14px;z-index:20;box-shadow:0 14px 34px rgba(14,124,107,.35)}
+@media(max-width:960px){.grid{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr 1fr}.hero-grid{grid-template-columns:1fr}.mock{transform:none;max-width:520px}
+.auth-wrap{grid-template-columns:1fr}.auth-side{padding:32px}.answers-grid{grid-template-columns:1fr}}
+@media(max-width:640px){.wrap{padding:0 15px}.grid,.grid2,.formgrid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr}
+.panel{padding:21px}.hero{padding:44px 0 50px}.navlinks{display:none}.account-link{display:none}.logo small{display:none}
+.authbox{padding:32px 24px}.auth-wrap{margin:22px auto}.taskcard-body{padding:4px 20px 24px}.taskcard-head{padding:22px}
+.choice{padding:18px 16px;font-size:17.5px}.btn.big{padding:18px}.join-form input{max-width:none;flex:1}
+.lessonrow,.taskrow{flex-wrap:wrap}.page-band{padding:24px 22px}.sectionhead h2{font-size:26px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 """
 
 
@@ -192,6 +290,19 @@ def init_db():
 
 def esc(value):
     return html.escape("" if value is None else str(value), quote=True)
+
+ICONS = {
+    "classroom": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/></svg>',
+    "book": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>',
+    "card": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h5"/></svg>',
+    "users": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M16 5.2a3.5 3.5 0 0 1 0 5.9M18.5 15.4c1.6.7 2.7 2.2 3 4.6"/></svg>',
+    "play": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>',
+    "spark": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg>',
+    "logo": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 18V5.5M8.5 8h7M8.5 12h4.5"/></svg>',
+}
+
+def icon(name, cls="feature-ico"):
+    return f'<div class="{cls}">{ICONS[name]}</div>'
 
 
 def parse_multipart(body, content_type):
@@ -342,33 +453,45 @@ class Handler(BaseHTTPRequestHandler):
     def layout(self, title, body, user=None, message="", error=""):
         alerts = ""
         if message:
-            alerts += f'<div class="alert ok">{esc(message)}</div>'
+            alerts += f'<div class="alert ok" role="status"><span class="a-ico">✓</span><span>{esc(message)}</span></div>'
         if error:
-            alerts += f'<div class="alert err">{esc(error)}</div>'
+            alerts += f'<div class="alert err" role="alert"><span class="a-ico">!</span><span>{esc(error)}</span></div>'
         if user:
             role_name = {"admin": "管理员", "teacher": "老师", "student": "学生"}[user["role"]]
-            links = ""
             if user["role"] == "admin":
                 links = '<a href="/admin">管理后台</a>'
             elif user["role"] == "teacher":
                 links = '<a href="/teacher">我的教室</a><a href="/teacher/cards">我的任务卡</a>'
             else:
                 links = '<a href="/student">我的教室</a>'
-            account = f"""{links}<a href="/account">{esc(user['name'])} · {role_name}</a>
+            account = f"""<nav class="navlinks">{links}</nav><div class="spacer"></div>
+              <a class="user-chip" href="/account"><span class="avatar">{esc(user['name'][:1])}</span>
+              <span class="account-link" style="padding-left:0">{esc(user['name'])} · {role_name}</span></a>
               <form method="post" action="/logout" style="display:inline">{self.csrf_field()}
               <button class="btn secondary small" type="submit">退出</button></form>"""
         else:
-            account = '<a href="/login">登录</a><a class="btn small" href="/register">学生注册</a>'
+            account = '<div class="spacer"></div><a class="account-link" href="/login">登录</a><a class="btn small" href="/register">学生注册</a>'
         return f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
-        <title>{esc(title)} · {esc(SITE_NAME)}</title><link rel="stylesheet" href="/static/app.css"></head>
-        <body><header><div class="wrap nav"><a class="logo" href="/">{esc(SITE_NAME)}<span>.</span></a>
-        <nav class="navlinks"><a href="/">首页</a></nav><div class="spacer"></div>{account}</div></header>
+        <title>{esc(title)} · {esc(SITE_NAME)}</title><link rel="stylesheet" href="/static/app.css?v=0.2.0">
+        <meta name="description" content="老师发卡，学生快速回答，老师公布完整问答的课堂互动平台"></head>
+        <body><header><div class="wrap nav"><a class="logo" href="/">
+        <span class="logo-mark">{ICONS['logo']}</span><span>{esc(SITE_NAME)}<small>INTERACTIVE CLASSROOM</small></span></a>
+        {account}</div></header>
         <main>{alerts and f'<div class="wrap">{alerts}</div>'}{body}</main>
-        <footer><div class="wrap">{esc(SITE_NAME)} · 老师发卡，学生快速回答，老师公布完整问答</div></footer></body></html>"""
+        <footer><div class="wrap footer-in"><span>{esc(SITE_NAME)} · 老师发卡，学生快速回答，老师公布完整问答</span>
+        <span>v{APP_VERSION}</span></div></footer>
+        <script>
+        document.addEventListener('submit',function(e){{
+          var b=e.target.querySelector('button[type=submit]');
+          if(b&&!b.disabled){{b.disabled=true;b.dataset.label=b.innerHTML;
+            b.innerHTML='<span class="spin"></span>处理中…';
+            setTimeout(function(){{b.disabled=false;b.innerHTML=b.dataset.label;}},12000);}}
+        }});
+        </script></body></html>"""
 
     def not_found(self, user):
-        body = '<div class="wrap section"><div class="panel empty"><h1>页面不存在或无权访问</h1><a class="btn" href="/">返回首页</a></div></div>'
+        body = f'<div class="wrap section"><div class="panel empty">{icon("spark","empty-ico")}<b>页面不存在或无权访问</b>链接可能已失效，或当前账号没有这个权限。<br><br><a class="btn" href="/">返回首页</a></div></div>'
         return self.send_bytes(self.layout("页面不存在", body, user), 404)
 
     def require_role(self, user, roles, next_url="/"):
@@ -406,17 +529,42 @@ class Handler(BaseHTTPRequestHandler):
     def home(self, conn, user, query):
         if user:
             target = {"admin": "/admin", "teacher": "/teacher", "student": "/student"}[user["role"]]
-            body = f"""<section class="hero"><div class="wrap"><h1>欢迎回来，{esc(user['name'])}</h1>
-              <p>进入你的工作台，继续课堂互动。</p><a class="btn" href="{target}">进入工作台</a></div></section>"""
+            role_hint = {"admin": "创建老师账号，查看平台整体情况。",
+                         "teacher": "进入教室、加载教材、发任务卡给全班。",
+                         "student": "进入教室，看教材，回答老师的任务卡。"}[user["role"]]
+            body = f"""<section class="hero"><div class="wrap hero-grid"><div>
+              <span class="eyebrow">课堂互动平台</span>
+              <h1>欢迎回来，<em>{esc(user['name'])}</em></h1>
+              <p>{role_hint}</p>
+              <div class="actions"><a class="btn" href="{target}">进入工作台 →</a></div></div>
+              <div class="mock"><div class="mock-head"><h3>课中快速反馈</h3><span class="badge warn"><span class="dot"></span>收集回答中</span></div>
+              <p class="q">你理解了吗？</p><div class="mock-opt on">理解了</div><div class="mock-opt">还有疑问</div>
+              <div class="mock-bar"><i></i></div><span class="hint">已有同学回答，老师公布后全班看完整问答</span></div>
+              </div></section>"""
         else:
-            body = """<section class="hero"><div class="wrap"><h1>老师发卡，学生快速回答。</h1>
-              <p>老师创建教室、加载教材、制作专属任务卡；学生凭邀请码加入，课堂上快速填写，老师实时查看并公布完整问答。</p>
+            body = f"""<section class="hero"><div class="wrap hero-grid"><div>
+              <span class="eyebrow">课堂互动 · 加快教学节奏</span>
+              <h1>老师发卡，学生<em>快速回答</em>。</h1>
+              <p>老师创建教室、加载教材、制作专属任务卡；学生凭邀请码加入，课堂上快速填写，老师实时查看，再公布完整问题和每个人的回答。</p>
               <div class="actions"><a class="btn" href="/register">学生注册</a>
-              <a class="btn secondary" href="/login">老师 / 管理员登录</a></div></div></section>
-              <section class="section"><div class="wrap"><div class="grid">
-              <div class="card"><h3>开教室</h3><p class="muted">邀请码加入，每间教室最多 20 人。</p></div>
-              <div class="card"><h3>加载教材</h3><p class="muted">PDF、PPT、图片、视频按堂课分享。</p></div>
-              <div class="card"><h3>任务卡互动</h3><p class="muted">不限时、不评分，只收集课堂互动信息。</p></div>
+              <a class="btn secondary" href="/login">老师 / 管理员登录</a></div>
+              <div class="hero-points"><span><i></i>不限时</span><span><i></i>不评分</span><span><i></i>不排名</span><span><i></i>公布完整问答</span></div></div>
+              <div class="mock"><div class="mock-head"><h3>课中快速反馈</h3><span class="badge warn"><span class="dot"></span>收集回答中</span></div>
+              <p class="q">你理解了吗？</p><div class="mock-opt on">理解了</div><div class="mock-opt">还有疑问</div>
+              <div class="mock-bar"><i></i></div><span class="hint">公布前只看自己的回答，公布后全班看完整问答</span></div>
+              </div></section>
+              <section class="section"><div class="wrap">
+              <div class="sectionhead"><div><h2>一堂课，四步走完</h2><p class="sub">备课、发卡、回答、公布，全部在一个平台完成。</p></div></div>
+              <div class="steps">
+              <div class="step"><b class="num">1</b><h3>开教室</h3><p class="muted">老师创建教室，学生凭邀请码加入，每间教室最多 20 人。</p></div>
+              <div class="step"><b class="num">2</b><h3>加载教材</h3><p class="muted">PDF、PPT、图片、视频按堂课分享，上传或链接都可以。</p></div>
+              <div class="step"><b class="num">3</b><h3>发任务卡</h3><p class="muted">老师用自己的任务卡库一键发给全班，学生大按钮快速回答。</p></div>
+              <div class="step"><b class="num">4</b><h3>公布问答</h3><p class="muted">老师实时看全班回答，公布后全班看完整问题和每个人的回答。</p></div>
+              </div>
+              <div class="grid" style="margin-top:22px">
+              <div class="card">{icon("classroom")}<h3>教室与课堂分开管理</h3><p class="muted">一个教室多堂课，教材和任务卡按堂课组织，不串课。</p></div>
+              <div class="card">{icon("card","feature-ico blue")}<h3>老师专属任务卡库</h3><p class="muted">单选、多选、判断、文字、拍照上传，老师自己组合组件。</p></div>
+              <div class="card">{icon("users","feature-ico amber")}<h3>只收集互动信息</h3><p class="muted">不限时、不评分、不核对正确答案，只为加快课堂节奏。</p></div>
               </div></div></section>"""
         return self.layout("首页", body, user, query.get("msg", [""])[0])
 
@@ -425,20 +573,28 @@ class Handler(BaseHTTPRequestHandler):
         next_url = query.get("next", ["/"])[0]
         if not next_url.startswith("/") or next_url.startswith("//"):
             next_url = "/"
-        name_field = '<label>姓名</label><input name="name" required maxlength="50" autocomplete="name">' if is_register else ""
-        body = f"""<div class="wrap"><div class="panel authbox"><h1>{'学生注册' if is_register else '登录'}</h1>
-          <p class="hint">{'注册后输入老师给的邀请码加入教室。老师账号由管理员开通。' if is_register else '学生、老师和管理员都从这里登录。'}</p>
+        name_field = '<label>姓名</label><input name="name" required maxlength="50" autocomplete="name" placeholder="你的姓名">' if is_register else ""
+        side = f"""<div class="auth-side"><span class="eyebrow">{esc(SITE_NAME)}</span>
+          <h2>让每一次课堂互动<br>都快一步。</h2>
+          <p>老师发卡，学生快速回答，老师公布完整问答。</p>
+          <ul><li><i>✓</i>邀请码加入教室，最多 20 人</li>
+          <li><i>✓</i>教材按堂课分享，任务卡一键发放</li>
+          <li><i>✓</i>不限时、不评分，只收集互动信息</li></ul></div>"""
+        body = f"""<div class="wrap"><div class="auth-wrap">{side}<div class="authbox">
+          <h1>{'学生注册' if is_register else '欢迎回来'}</h1>
+          <p class="hint" style="font-size:14.5px">{'注册后输入老师给的邀请码加入教室。老师账号由管理员开通。' if is_register else '学生、老师和管理员都从这里登录。'}</p>
           <form method="post" action="/{mode}">{self.csrf_field()}<input type="hidden" name="next" value="{esc(next_url)}">
-          {name_field}<label>{'邮箱' if is_register else '账号 / 邮箱'}</label><input name="email" type="{'email' if is_register else 'text'}" required autocomplete="username">
-          <label>密码</label><input name="password" type="password" required minlength="8" autocomplete="{'new-password' if is_register else 'current-password'}">
-          <button class="btn big" style="margin-top:22px" type="submit">{'注册并加入教室' if is_register else '登录'}</button></form>
-          <p class="hint" style="margin-top:18px">{'已有账号？<a href="/login">去登录</a>' if is_register else '学生还没有账号？<a href="/register">去注册</a>'}</p>
-          </div></div>"""
+          {name_field}<label>{'邮箱' if is_register else '账号 / 邮箱'}</label>
+          <input name="email" type="{'email' if is_register else 'text'}" required autocomplete="username" placeholder="{'you@example.com' if is_register else '请输入账号'}">
+          <label>密码</label><input name="password" type="password" required minlength="8" autocomplete="{'new-password' if is_register else 'current-password'}" placeholder="至少 8 位">
+          <button class="btn big" style="margin-top:24px" type="submit">{'注册并加入教室' if is_register else '登录'}</button></form>
+          <p class="hint" style="margin-top:20px;text-align:center">{'已有账号？<a href="/login" style="color:var(--brand-dark);font-weight:700">去登录</a>' if is_register else '学生还没有账号？<a href="/register" style="color:var(--brand-dark);font-weight:700">去注册</a>'}</p>
+          </div></div></div>"""
         return self.layout("学生注册" if is_register else "登录", body, user, error=error)
 
     def account_page(self, user, query, error=""):
         role = {"admin": "管理员", "teacher": "老师", "student": "学生"}[user["role"]]
-        body = f"""<div class="wrap"><div class="panel authbox"><h1>账号设置</h1>
+        body = f"""<div class="wrap"><div class="panel authbox center"><h1>账号设置</h1>
           <p><b>{esc(user['name'])}</b><br><span class="hint">{esc(user['email'])} · {role}</span></p>
           <form method="post" action="/account/password">{self.csrf_field()}
           <label>当前密码</label><input name="current_password" type="password" required autocomplete="current-password">
@@ -471,7 +627,7 @@ class Handler(BaseHTTPRequestHandler):
               <td>{role}</td><td>{status}</td><td>{esc(item['created_at'][:10])}</td>
               <td><div class="actions">{actions}</div></td></tr>"""
         body = f"""<section class="section"><div class="wrap">
-          <div class="sectionhead"><h2>管理后台</h2></div><div class="stats">{stats}</div>
+          <div class="page-band"><span class="badge">管理员</span><h2>管理后台</h2><p>创建老师账号，查看平台整体情况。老师不能自己注册。</p></div><div class="stats">{stats}</div>
           <div class="grid2" style="margin-top:22px;align-items:start">
           <div class="panel"><h3 style="margin-top:0">创建老师账号</h3>
           <form method="post" action="/admin/teachers">{self.csrf_field()}
@@ -482,7 +638,7 @@ class Handler(BaseHTTPRequestHandler):
           <div class="panel"><h3 style="margin-top:0">说明</h3><p class="muted" style="line-height:1.75">
           老师不能自己注册。创建后把邮箱和初始密码交给老师，老师登录后可自行修改密码、创建教室和任务卡。</p></div></div>
           <div class="panel" style="margin-top:22px"><h3 style="margin-top:0">全部账号</h3>
-          <table><tr><th>用户</th><th>角色</th><th>状态</th><th>创建日期</th><th>操作</th></tr>{rows}</table></div>
+          <div class="table-scroll"><table><tr><th>用户</th><th>角色</th><th>状态</th><th>创建日期</th><th>操作</th></tr>{rows}</table></div></div>
           </div></section>"""
         return self.layout("管理后台", body, user, query.get("msg", [""])[0])
 
@@ -490,19 +646,31 @@ class Handler(BaseHTTPRequestHandler):
         classrooms = conn.execute(
             "SELECT * FROM classrooms WHERE teacher_id=? ORDER BY id DESC", (user["id"],)).fetchall()
         cards = ""
+        total_students = total_lessons = 0
         for room in classrooms:
             count = self.member_count(conn, room["id"])
             lessons = conn.execute("SELECT COUNT(*) FROM lessons WHERE classroom_id=?", (room["id"],)).fetchone()[0]
-            cards += f"""<article class="card"><span class="badge">{'开放加入' if room['is_open'] else '已关闭加入'}</span>
-              <h3 style="margin-top:13px"><a href="/classroom/{room['id']}">{esc(room['name'])}</a></h3>
+            total_students += count; total_lessons += lessons
+            cards += f"""<article class="card"><div class="card-strip"></div>
+              <span class="badge{'' if room['is_open'] else ' gray'}"><span class="dot"></span>{'开放加入' if room['is_open'] else '已关闭加入'}</span>
+              <h3 style="margin-top:14px"><a href="/classroom/{room['id']}">{esc(room['name'])}</a></h3>
               <p class="muted">{esc(room['description'] or '暂无介绍')}</p>
-              <div class="meta"><span>邀请码 <b>{esc(room['invite_code'])}</b></span><span>{count}/20 人</span><span>{lessons} 堂课</span></div>
-              <div class="actions" style="margin-top:18px"><a class="btn small" href="/classroom/{room['id']}">进入教室</a></div></article>"""
+              <div class="meta"><span>邀请码 {esc(room['invite_code'])}</span><span>{count}/20 人</span><span>{lessons} 堂课</span></div>
+              <div class="actions" style="margin-top:20px"><a class="btn small" href="/classroom/{room['id']}">进入教室 →</a></div></article>"""
+        card_count = conn.execute(
+            "SELECT COUNT(*) FROM task_cards WHERE teacher_id=?", (user["id"],)).fetchone()[0]
         body = f"""<section class="section"><div class="wrap">
-          <div class="sectionhead"><h2>我的教室</h2><div class="actions">
-          <a class="btn secondary" href="/teacher/cards">我的任务卡</a>
-          <a class="btn" href="/teacher/classrooms/new">＋ 创建教室</a></div></div>
-          {f'<div class="grid">{cards}</div>' if cards else '<div class="panel empty">还没有教室，先创建一个教室，再把邀请码发给学生。</div>'}
+          <div class="page-band"><span class="badge">老师工作台</span>
+          <h2>我的教室</h2><p>教室、课堂、教材、任务卡都在这里管理。</p>
+          <div class="actions" style="margin-top:20px">
+          <a class="btn" href="/teacher/classrooms/new" style="background:#fff;color:var(--navy)">＋ 创建教室</a>
+          <a class="btn secondary" href="/teacher/cards">我的任务卡（{card_count}）</a></div></div>
+          <div class="stats" style="margin-bottom:24px">
+          <div class="stat"><b>{len(classrooms)}</b><span>教室</span></div>
+          <div class="stat"><b>{total_students}</b><span>在读学生</span></div>
+          <div class="stat"><b>{total_lessons}</b><span>堂课</span></div>
+          <div class="stat"><b>{card_count}</b><span>任务卡</span></div></div>
+          {f'<div class="grid">{cards}</div>' if cards else f'<div class="panel empty">{icon("classroom","empty-ico")}<b>还没有教室</b>先创建一个教室，再把邀请码发给学生加入。<br><br><a class="btn" href="/teacher/classrooms/new">＋ 创建第一个教室</a></div>'}
           </div></section>"""
         return self.layout("我的教室", body, user, query.get("msg", [""])[0])
 
@@ -512,7 +680,7 @@ class Handler(BaseHTTPRequestHandler):
         name = room["name"] if room else ""
         desc = room["description"] if room else ""
         is_open = room["is_open"] if room else 1
-        body = f"""<div class="wrap section"><div class="panel authbox"><h1>{title}</h1>
+        body = f"""<div class="wrap section"><div class="panel authbox center"><h1>{title}</h1>
           <form method="post" action="{action}">{self.csrf_field()}
           <label>教室名称</label><input name="name" required maxlength="80" value="{esc(name)}" placeholder="例如：周六阅读班">
           <label>教室介绍</label><textarea name="description" placeholder="给学生看的简单介绍">{esc(desc)}</textarea>
@@ -530,21 +698,23 @@ class Handler(BaseHTTPRequestHandler):
         cards = ""
         for room in rooms:
             count = self.member_count(conn, room["id"])
-            cards += f"""<article class="card"><span class="badge blue">{esc(room['teacher_name'])} 老师</span>
-              <h3 style="margin-top:13px"><a href="/classroom/{room['id']}">{esc(room['name'])}</a></h3>
+            lessons = conn.execute("SELECT COUNT(*) FROM lessons WHERE classroom_id=?", (room["id"],)).fetchone()[0]
+            cards += f"""<article class="card"><div class="card-strip"></div>
+              <span class="badge blue">{esc(room['teacher_name'])} 老师</span>
+              <h3 style="margin-top:14px"><a href="/classroom/{room['id']}">{esc(room['name'])}</a></h3>
               <p class="muted">{esc(room['description'] or '暂无介绍')}</p>
-              <div class="meta"><span>{count}/20 人</span></div>
-              <div class="actions" style="margin-top:18px"><a class="btn small" href="/classroom/{room['id']}">进入教室</a></div></article>"""
+              <div class="meta"><span>{count}/20 人</span><span>{lessons} 堂课</span></div>
+              <div class="actions" style="margin-top:20px"><a class="btn" href="/classroom/{room['id']}">进入教室 →</a></div></article>"""
         body = f"""<section class="section"><div class="wrap">
-          <div class="sectionhead"><h2>我的教室</h2></div>
-          <div class="panel" style="margin-bottom:22px"><h3 style="margin-top:0">输入邀请码加入教室</h3>
-          <form method="post" action="/student/join" class="actions">{self.csrf_field()}
-          <input name="invite_code" required maxlength="12" placeholder="例如 ABC123" style="max-width:260px;text-transform:uppercase">
+          <div class="join-panel"><h3>输入邀请码加入教室</h3>
+          <p>邀请码由老师提供，加入后就能看教材、回答任务卡。</p>
+          <form method="post" action="/student/join" class="join-form">{self.csrf_field()}
+          <input name="invite_code" required maxlength="12" placeholder="ABC123" autocomplete="off">
           <button class="btn" type="submit">加入教室</button></form></div>
-          {f'<div class="grid">{cards}</div>' if cards else '<div class="panel empty">还没有加入教室，输入老师给的邀请码即可加入。</div>'}
+          <div class="sectionhead"><div><h2>我的教室</h2><p class="sub">点进教室，选择今天的课堂。</p></div></div>
+          {f'<div class="grid">{cards}</div>' if cards else f'<div class="panel empty">{icon("users","empty-ico")}<b>还没有加入教室</b>在上方输入老师给的邀请码即可加入。</div>'}
           </div></section>"""
         return self.layout("我的教室", body, user, query.get("msg", [""])[0])
-
 
     def classroom_page(self, conn, user, classroom_id, query):
         room, access = self.classroom_access(conn, user, classroom_id)
@@ -560,7 +730,7 @@ class Handler(BaseHTTPRequestHandler):
             live = conn.execute(
                 "SELECT COUNT(*) FROM card_assignments WHERE lesson_id=? AND status='collecting'",
                 (lesson["id"],)).fetchone()[0]
-            lesson_rows += f"""<div class="lessonrow"><div class="grow"><a href="/lesson/{lesson['id']}"><b>{esc(lesson['title'])}</b></a>
+            lesson_rows += f"""<div class="lessonrow">{icon("book","row-ico")}<div class="grow"><a href="/lesson/{lesson['id']}"><b>{esc(lesson['title'])}</b></a>
               <div class="hint">{esc(lesson['description'])} · {materials} 份教材 · {tasks} 张任务卡</div></div>
               {f'<span class="badge warn">{live} 张进行中</span>' if live else ''}
               <a class="btn secondary small" href="/lesson/{lesson['id']}">进入课堂</a></div>"""
@@ -580,6 +750,8 @@ class Handler(BaseHTTPRequestHandler):
             teacher_tools = f"""<div class="grid2" style="margin-top:22px;align-items:start">
               <div class="panel"><h3 style="margin-top:0">邀请学生</h3><div class="invite">{esc(room['invite_code'])}</div>
               <p class="hint">学生注册后输入邀请码加入。当前 {count}/20 人，{'开放加入' if room['is_open'] else '已关闭加入'}。</p>
+              <div class="actions" style="margin-bottom:14px"><button class="btn secondary small" type="button"
+              onclick="navigator.clipboard&&navigator.clipboard.writeText('{esc(room['invite_code'])}');this.textContent='已复制 ✓'">复制邀请码</button></div>
               <div class="actions"><a class="btn secondary small" href="/classroom/{classroom_id}/settings">教室设置</a>
               <form method="post" action="/classroom/{classroom_id}/reset-invite" onsubmit="return confirm('重置后旧邀请码立即失效，确定吗？')">{self.csrf_field()}
               <button class="btn secondary small" type="submit">重置邀请码</button></form></div>
@@ -596,12 +768,12 @@ class Handler(BaseHTTPRequestHandler):
               onsubmit="return confirm('确定退出这个教室吗？')">{self.csrf_field()}
               <button class="btn danger small" type="submit">退出教室</button></form>"""
         body = f"""<section class="section"><div class="wrap" id="classroom-page" data-classroom-id="{classroom_id}">
-          <p class="hint"><a href="{'/teacher' if access=='teacher' else '/student' if access=='student' else '/admin'}">← 返回</a></p>
-          <div class="sectionhead"><div><span class="badge">{esc(room['teacher_name'])} 老师 · {count}/20 人</span>
-          <h2 style="margin-top:11px">{esc(room['name'])}</h2><p class="muted">{esc(room['description'])}</p></div></div>
+          <p class="crumb"><a href="{'/teacher' if access=='teacher' else '/student' if access=='student' else '/admin'}">← 返回我的教室</a></p>
+          <div class="page-band"><span class="badge">{esc(room['teacher_name'])} 老师 · {count}/20 人</span>
+          <h2>{esc(room['name'])}</h2><p>{esc(room['description'] or '选择一堂课进入，查看教材和任务卡。')}</p></div>
           <div id="live-banner"></div>
           <div class="panel"><h3 style="margin-top:0">课堂列表</h3>
-          {lesson_rows or '<div class="empty">还没有课堂。</div>'}</div>
+          {lesson_rows or f'<div class="empty">{icon("book","empty-ico")}<b>还没有课堂</b>{"在下方创建第一堂课，再加载教材、发任务卡。" if access=="teacher" else "老师创建课堂后会显示在这里。"}</div>'}</div>
           {teacher_tools}{student_tools}</div></section>
           <script>
           let latestKey='';
@@ -610,7 +782,7 @@ class Handler(BaseHTTPRequestHandler):
             const d=await r.json(); const key=d.assignment_id+':'+d.status;
             if(latestKey && key!==latestKey) location.reload(); latestKey=key;
             if(d.assignment_id && d.status==='collecting'){{
-              document.getElementById('live-banner').innerHTML='<div class="alert ok">有进行中的任务卡：<a href="/assignment/'+d.assignment_id+'"><b>'+d.title+'</b></a></div>';
+              document.getElementById('live-banner').innerHTML='<div class="alert ok"><span class="a-ico">✓</span><span>有进行中的任务卡：<a href="/assignment/'+d.assignment_id+'"><b>'+d.title+'</b></a>，点开快速回答。</span></div>';
             }}}}catch(e){{}}
           }}
           pollLatest(); setInterval(pollLatest,4000);
@@ -660,7 +832,7 @@ class Handler(BaseHTTPRequestHandler):
             responses = conn.execute(
                 "SELECT COUNT(*) FROM card_responses WHERE assignment_id=?", (item["id"],)).fetchone()[0]
             status = '<span class="badge warn">收集回答中</span>' if item["status"] == "collecting" else '<span class="badge">已公布结果</span>'
-            assignment_rows += f"""<div class="taskrow"><div class="grow"><a href="/assignment/{item['id']}"><b>{esc(item['title'])}</b></a>
+            assignment_rows += f"""<div class="taskrow">{icon("card","row-ico teal")}<div class="grow"><a href="/assignment/{item['id']}"><b>{esc(item['title'])}</b></a>
               <div class="hint">{esc(item['description'])} · 已有 {responses} 人回答</div></div>{status}
               <a class="btn small" href="/assignment/{item['id']}">{'查看回答' if access=='teacher' else '打开任务卡'}</a></div>"""
         teacher_tools = ""
@@ -688,12 +860,14 @@ class Handler(BaseHTTPRequestHandler):
               <div class="actions" style="margin-top:16px"><a class="btn secondary" href="/teacher/cards/new">制作新任务卡</a>
               <a class="btn secondary" href="/teacher/cards">我的任务卡库</a></div></div></div>"""
         body = f"""<section class="section"><div class="wrap">
-          <p class="hint"><a href="/classroom/{lesson['classroom_id']}">← {esc(lesson['classroom_name'])}</a></p>
-          <div class="sectionhead"><div><h2>{esc(lesson['title'])}</h2>
-          <p class="muted">{esc(lesson['description'])}</p></div></div>
-          <h2>教材</h2>{material_html or '<div class="panel empty">本堂课还没有教材。</div>'}
-          <h2 style="margin-top:30px">任务卡</h2><div class="panel">
-          {assignment_rows or '<div class="empty">本堂课还没有发放任务卡。</div>'}</div>
+          <p class="crumb"><a href="/classroom/{lesson['classroom_id']}">← {esc(lesson['classroom_name'])}</a></p>
+          <div class="page-band"><span class="badge">课堂</span><h2>{esc(lesson['title'])}</h2>
+          <p>{esc(lesson['description'] or '先看教材，老师发任务卡后快速回答。')}</p></div>
+          <div class="sectionhead"><div><h2 style="font-size:24px">教材</h2></div></div>
+          {material_html or f'<div class="panel empty">{icon("book","empty-ico")}<b>本堂课还没有教材</b>{"在下方加载 PDF、PPT、图片或视频。" if access=="teacher" else "老师加载教材后会显示在这里。"}</div>'}
+          <div class="sectionhead" style="margin-top:32px"><div><h2 style="font-size:24px">任务卡</h2></div></div>
+          <div class="panel">
+          {assignment_rows or f'<div class="empty">{icon("card","empty-ico")}<b>本堂课还没有发放任务卡</b>{"在下方选择一张任务卡发给全班。" if access=="teacher" else "老师发卡后，这里会出现任务卡，页面会自动刷新。"}</div>'}</div>
           {teacher_tools}</div></section>
           <script>setTimeout(()=>location.reload(),30000);</script>"""
         return self.layout(lesson["title"], body, user, query.get("msg", [""])[0])
@@ -706,7 +880,7 @@ class Handler(BaseHTTPRequestHandler):
             components = json.loads(card["components_json"])
             used = conn.execute(
                 "SELECT COUNT(*) FROM card_assignments WHERE card_id=?", (card["id"],)).fetchone()[0]
-            rows += f"""<article class="card"><span class="badge">老师专属</span>
+            rows += f"""<article class="card"><div class="card-strip"></div><span class="badge">老师专属</span>
               <h3 style="margin-top:12px">{esc(card['title'])}</h3><p class="muted">{esc(card['description'] or '暂无说明')}</p>
               <div class="meta"><span>{len(components)} 个组件</span><span>已发放 {used} 次</span></div>
               <div class="actions" style="margin-top:18px">
@@ -716,8 +890,10 @@ class Handler(BaseHTTPRequestHandler):
               <form method="post" action="/teacher/cards/{card['id']}/delete" onsubmit="return confirm('确定删除这张任务卡吗？已发放记录会保留。')">{self.csrf_field()}
               <button class="btn danger small" type="submit">删除</button></form></div></article>"""
         body = f"""<section class="section"><div class="wrap">
-          <div class="sectionhead"><h2>我的任务卡</h2><a class="btn" href="/teacher/cards/new">＋ 制作任务卡</a></div>
-          {f'<div class="grid">{rows}</div>' if rows else '<div class="panel empty">还没有任务卡。先制作一张，课堂上就能一键发给全班。</div>'}
+          <div class="page-band"><span class="badge">老师专属任务卡库</span><h2>我的任务卡</h2>
+          <p>提前做好组件，课堂上一键发给全班。其他老师看不到你的卡。</p>
+          <div class="actions" style="margin-top:18px"><a class="btn" href="/teacher/cards/new" style="background:#fff;color:var(--navy)">＋ 制作任务卡</a></div></div>
+          {f'<div class="grid">{rows}</div>' if rows else f'<div class="panel empty">{icon("card","empty-ico")}<b>还没有任务卡</b>先制作一张，课堂上就能一键发给全班。<br><br><a class="btn" href="/teacher/cards/new">＋ 制作第一张任务卡</a></div>'}
           </div></section>"""
         return self.layout("我的任务卡", body, user, query.get("msg", [""])[0])
 
@@ -732,7 +908,7 @@ class Handler(BaseHTTPRequestHandler):
         type_options = "".join(
             f'<option value="{key}">{label}</option>' for key, label in COMPONENT_TYPES.items())
         body = f"""<section class="section"><div class="wrap" style="max-width:900px">
-          <div class="sectionhead"><h2>{'编辑任务卡' if card else '制作任务卡'}</h2></div>
+          <div class="page-band"><span class="badge">任务卡</span><h2>{'编辑任务卡' if card else '制作任务卡'}</h2><p>组件越少越直接，学生回答越快。保存后到课堂里发放。</p></div>
           <div class="panel"><form id="card-form" method="post" action="{action}">{self.csrf_field()}
           <input type="hidden" name="components_json" id="components-json">
           <label>任务卡名称</label><input name="title" required maxlength="100" value="{esc(title)}" placeholder="例如：课中快速反馈">
@@ -782,13 +958,14 @@ class Handler(BaseHTTPRequestHandler):
         return self.layout("制作任务卡", body, user, query.get("msg", [""])[0])
 
 
-    def component_question(self, component):
+    def component_question(self, component, index=None):
         help_html = f'<p class="hint">{esc(component.get("help"))}</p>' if component.get("help") else ""
         required = ' <span class="required">*</span>' if component.get("required") else ""
         image = ""
         if component["type"] == "display_image" and component.get("image_url"):
             image = f'<div class="material-preview"><img src="{esc(component["image_url"])}" alt=""></div>'
-        return f'<h3>{esc(component["label"])}{required}</h3>{help_html}{image}'
+        num = f'<span class="q-num">{index}</span>' if index else ""
+        return f'<h3>{num}{esc(component["label"])}{required}</h3>{help_html}{image}'
 
     def component_input(self, component, answer=None):
         cid, ctype = component["id"], component["type"]
@@ -853,7 +1030,7 @@ class Handler(BaseHTTPRequestHandler):
                WHERE r.assignment_id=? ORDER BY r.updated_at""", (assignment_id,)).fetchall()
         response_by_student = {r["student_id"]: r for r in responses}
         question_html = "".join(
-            f'<div class="component">{self.component_question(c)}</div>' for c in components)
+            f'<div class="component">{self.component_question(c, i + 1)}</div>' for i, c in enumerate(components))
         status_badge = '<span class="badge warn">收集回答中 · 不限时</span>' if item["status"] == "collecting" else '<span class="badge">已公布结果</span>'
 
         def complete_answers():
@@ -867,11 +1044,11 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                     rows += f"""<div style="margin:14px 0"><b>{esc(component['label'])}</b>
                       <div class="answer">{self.answer_display(component, answers.get(component['id']))}</div></div>"""
-                blocks += f"""<div class="panel" style="margin-bottom:16px">
-                  <div class="actions" style="justify-content:space-between"><h3 style="margin:0">{esc(member['name'])}</h3>
-                  <span class="hint">{'已回答 · ' + esc(response['updated_at'][:16].replace('T',' ')) if response else '未回答'}</span></div>
+                blocks += f"""<div class="answer-card">
+                  <div class="actions" style="justify-content:space-between"><span class="user-chip"><span class="avatar">{esc(member['name'][:1])}</span><h3>{esc(member['name'])}</h3></span>
+                  <span class="badge{'' if response else ' gray'}">{'已回答' if response else '未回答'}</span></div>
                   {rows}</div>"""
-            return blocks or '<div class="panel empty">教室里还没有学生。</div>'
+            return f'<div class="answers-grid">{blocks}</div>' if blocks else f'<div class="panel empty">{icon("users","empty-ico")}<b>教室里还没有学生</b>学生凭邀请码加入后，回答会显示在这里。</div>'
 
         main = ""
         if access in ("teacher", "admin"):
@@ -884,8 +1061,8 @@ class Handler(BaseHTTPRequestHandler):
             main = f"""<div class="panel" style="margin-bottom:20px">
               <div class="actions" style="justify-content:space-between"><b>回答进度 {len(responses)}/{len(members)} 人</b><span>{percent}%</span></div>
               <div class="progress" style="margin:12px 0 18px"><i style="width:{percent}%"></i></div>{publish}</div>
-              <h2>完整问题</h2><div class="panel">{question_html}</div>
-              <h2 style="margin-top:28px">学生回答</h2>{complete_answers()}
+              <div class="sectionhead"><div><h2>完整问题</h2></div></div><div class="panel">{question_html}</div>
+              <div class="sectionhead" style="margin-top:34px"><div><h2>学生回答</h2></div></div>{complete_answers()}
               <script>
               let state='{item['status']}:{len(responses)}';
               setInterval(async()=>{{try{{const r=await fetch('/api/assignment/{assignment_id}/status');
@@ -893,29 +1070,32 @@ class Handler(BaseHTTPRequestHandler):
               if(next!==state) location.reload();}}catch(e){{}}}},4000);
               </script>"""
         elif item["status"] == "published":
-            main = f"""<div class="alert ok">老师已公布结果。下面是完整问题和全班每个人的回答。</div>
-              <h2>完整问题</h2><div class="panel">{question_html}</div>
-              <h2 style="margin-top:28px">全班回答</h2>{complete_answers()}"""
+            main = f"""<div class="alert ok"><span class="a-ico">✓</span><span>老师已公布结果。下面是完整问题和全班每个人的回答。</span></div>
+              <div class="sectionhead"><div><h2>完整问题</h2></div></div><div class="panel">{question_html}</div>
+              <div class="sectionhead" style="margin-top:34px"><div><h2>全班回答</h2><p class="sub">共 {len(members)} 名学生，{len(responses)} 人已回答。</p></div></div>{complete_answers()}"""
         else:
             own = response_by_student.get(user["id"])
             own_answers = json.loads(own["answers_json"]) if own else {}
             fields = ""
-            for component in components:
-                fields += f"""<div class="component">{self.component_question(component)}
+            for idx, component in enumerate(components):
+                fields += f"""<div class="component">{self.component_question(component, idx + 1)}
                   {self.component_input(component, own_answers.get(component['id']))}</div>"""
             main = f"""<div class="panel taskcard">
-              {f'<div class="alert ok">你已提交，可以在老师公布前修改。</div>' if own else ''}
+              <div class="taskcard-head"><span class="badge warn"><span class="dot"></span>收集回答中 · 不限时</span>
+              <h2>{esc(item['title'])}</h2><p>{esc(item['description'] or '快速填写，公布前只有你和老师能看到你的回答。')}</p></div>
+              <div class="taskcard-body">
+              {f'<div class="alert ok"><span class="a-ico">✓</span><span>你已提交，可以在老师公布前修改。</span></div>' if own else ''}
               <form method="post" action="/assignment/{assignment_id}/answer" enctype="multipart/form-data">
               {self.csrf_field()}{fields}
-              <button class="btn big" type="submit">{'修改并重新提交' if own else '提交回答'}</button></form></div>
+              <button class="btn big sticky-submit" type="submit">{'修改并重新提交' if own else '提交回答'}</button></form></div></div>
               <script>
               setInterval(async()=>{{try{{const r=await fetch('/api/assignment/{assignment_id}/status');
               const d=await r.json(); if(d.status==='published') location.reload();}}catch(e){{}}}},4000);
               </script>"""
-        body = f"""<section class="section"><div class="wrap" style="max-width:900px">
-          <p class="hint"><a href="/lesson/{item['lesson_id']}">← {esc(item['classroom_name'])} / {esc(item['lesson_title'])}</a></p>
-          <div class="sectionhead"><div>{status_badge}<h2 style="margin-top:11px">{esc(item['title'])}</h2>
-          <p class="muted">{esc(item['description'])}</p></div></div>{main}</div></section>"""
+        body = f"""<section class="section"><div class="wrap" style="max-width:1080px">
+          <p class="crumb"><a href="/lesson/{item['lesson_id']}">← {esc(item['classroom_name'])} / {esc(item['lesson_title'])}</a></p>
+          <div class="page-band"><span class="badge">{'已公布结果' if item['status']=='published' else '收集回答中 · 不限时'}</span>
+          <h2>{esc(item['title'])}</h2><p>{esc(item['description'] or '老师发出的任务卡，快速回答即可。')}</p></div>{main}</div></section>"""
         return self.layout(item["title"], body, user, query.get("msg", [""])[0])
 
     def file_access(self, conn, user, file_id):
@@ -987,7 +1167,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             user = self.current_user(conn)
             if path == "/healthz":
-                return self.send_bytes(json.dumps({"ok": True, "service": "classroom-platform"}),
+                return self.send_bytes(json.dumps({"ok": True, "service": "classroom-platform", "version": APP_VERSION}),
                                        content_type="application/json; charset=utf-8")
             if path == "/static/app.css":
                 return self.send_bytes(CSS, content_type="text/css; charset=utf-8",
